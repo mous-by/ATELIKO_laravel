@@ -177,7 +177,7 @@ class ClientWebController extends Controller
             return response()->json([
                 'message' => $message,
                 'clientId' => $client->id,
-                'redirect' => route('clients.show', $client->id),
+                'redirect' => route('clients.show', $client->id, false),
                 'receipt' => [
                     'typeTicket' => 'COMMANDE',
                     'autoWhatsApp' => true,

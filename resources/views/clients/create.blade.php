@@ -108,6 +108,7 @@ function setType(type){selectedType=type;all('.garment-option').forEach(x=>x.cla
 all('.garment-option').forEach(x=>x.onclick=()=>setType(x.dataset.type));all('.garment-radio').forEach(x=>x.onclick=e=>{e.stopPropagation();setType(e.target.value)});qs('#sexe').onchange=()=>{const isMan=qs('#sexe').value==='Homme';qs('#previewMale').checked=isMan;qs('#previewFemale').checked=!isMan;if(!modelPhotoFile&&!selectedModel&&!existingModelPhoto)qs('#modelPreview').src=isMan?`{{ asset('assets/images/model3.jpg') }}`:`{{ asset('assets/images/model4.jpg') }}`;if(isMan){setType('HOMME');qs('#femaleOptions').classList.add('d-none')}else{qs('#femaleOptions').classList.remove('d-none');if(selectedType==='HOMME')setType('')}};
 all('.gender-preview').forEach(radio=>radio.onchange=e=>{if(!modelPhotoFile&&!selectedModel&&!existingModelPhoto)qs('#modelPreview').src=e.target.value==='Homme'?`{{ asset('assets/images/model3.jpg') }}`:`{{ asset('assets/images/model4.jpg') }}`});
 function readFile(input,preview,callback){const f=input.files[0];if(!f)return;callback(f);preview.src=URL.createObjectURL(f);preview.closest('.d-none')?.classList.remove('d-none')}
+function imageForUpload(file,maxSize=1600,quality=.78){return new Promise(resolve=>{if(!file||!file.type||!file.type.startsWith('image/')||file.type==='image/gif')return resolve(file);const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);const ratio=Math.min(1,maxSize/Math.max(img.width,img.height));if(ratio>=1&&file.size<=2500000)return resolve(file);const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*ratio));canvas.height=Math.max(1,Math.round(img.height*ratio));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>{if(!blob)return resolve(file);const name=(file.name||`photo-${Date.now()}.jpg`).replace(/\.[^.]+$/,'.jpg');try{return resolve(new File([blob],name,{type:'image/jpeg',lastModified:Date.now()}))}catch(e){blob.name=name;return resolve(blob)}} ,'image/jpeg',quality)};img.onerror=()=>{URL.revokeObjectURL(url);resolve(file)};img.src=url})}
 qs('#modelPhoto').onchange=()=>readFile(qs('#modelPhoto'),qs('#modelPreview'),f=>{modelPhotoFile=f;selectedModel=null;markModel()});qs('#habitPhoto').onchange=()=>readFile(qs('#habitPhoto'),qs('#habitPreview'),f=>{habitPhotoFile=f;qs('#habitPreviewWrap').classList.remove('d-none')});
 let _camFacingMode='environment';
 async function _startCamStream(video,facingMode){if(video.srcObject){video.srcObject.getTracks().forEach(t=>t.stop())}const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facingMode},width:{ideal:1280},height:{ideal:720}},audio:false});video.srcObject=s;video.play().catch(()=>{});return s;}
@@ -131,7 +132,54 @@ qs('#confirmOldMeasure').onclick=()=>{if(pendingClient)mapOldMeasure(pendingClie
 function clearClientSelection(){qs('#existingClientId').value='';qs('#selectedClientAlert').classList.add('d-none');qs('#selectedClientAlert').classList.remove('d-flex')}
 function resetAll(){field('nom').value=field('prenom').value=field('contact').value=field('sexe').value='';qs('#existingClientId').value='';qs('#selectedClientAlert').classList.add('d-none');garments=[];renderGarments();setType('');resetGarment()}
 qs('#clientSearch').oninput=e=>{let count=0;all('.client-row').forEach(r=>{const show=r.dataset.search.includes(e.target.value.toLowerCase());r.classList.toggle('d-none',!show);if(show)count++});qs('#noClient').classList.toggle('d-none',count>0)};
-qs('#clientWizard').onsubmit=async e=>{e.preventDefault();if(!garments.length)return notify('warning','Vêtement requis',"Ajoutez au moins un vêtement avant l'enregistrement.");const total=garments.reduce((s,g)=>s+Number(g.prix||0),0),avance=Number(qs('#avance').value||0);if(avance>total)return notify('error','Avance trop élevée',`Le total de la commande est ${total.toLocaleString('fr-FR')} FCFA.`);const button=qs('#submitButton');button.disabled=true;button.innerHTML='<span class="spinner-border spinner-border-sm me-2"></span>Enregistrement...';const data=new FormData(e.target),payload=[];garments.forEach((g,i)=>{const item={...g};delete item.modelPhotoFile;delete item.habitPhotoFile;payload.push(item);if(g.modelPhotoFile)data.append(`model_photos[${i}]`,g.modelPhotoFile);if(g.habitPhotoFile)data.append(`habit_photos[${i}]`,g.habitPhotoFile)});data.set('mesures_json',JSON.stringify(payload));try{const response=await fetch(e.target.action,{method:'POST',body:data,headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'}}),json=await response.json();if(!response.ok)throw new Error(json.message||Object.values(json.errors||{}).flat().join('\n'));if(json.receipt&&window.showReceiptPopup){await window.showReceiptPopup(json.receipt)}else{await Swal.fire({icon:'success',title:'Client enregistré !',text:json.message,timer:2200,showConfirmButton:false});}window.location.href=json.redirect}catch(error){notify('error','Erreur',error.message);button.disabled=false;button.innerHTML='<i class="bx bx-save me-2"></i>Enregistrer le client'}};
+qs('#clientWizard').onsubmit=async e=>{
+    e.preventDefault();
+    if(!garments.length)return notify('warning','Vêtement requis',"Ajoutez au moins un vêtement avant l'enregistrement.");
+    const total=garments.reduce((s,g)=>s+Number(g.prix||0),0),avance=Number(qs('#avance').value||0);
+    if(avance>total)return notify('error','Avance trop élevée',`Le total de la commande est ${total.toLocaleString('fr-FR')} FCFA.`);
+    const button=qs('#submitButton');
+    button.disabled=true;
+    button.innerHTML='<span class="spinner-border spinner-border-sm me-2"></span>Préparation des photos...';
+    const data=new FormData(e.target),payload=[];
+    try{
+        for(const [i,g] of garments.entries()){
+            const item={...g};
+            delete item.modelPhotoFile;
+            delete item.habitPhotoFile;
+            payload.push(item);
+            if(g.modelPhotoFile)data.append(`model_photos[${i}]`,await imageForUpload(g.modelPhotoFile));
+            if(g.habitPhotoFile)data.append(`habit_photos[${i}]`,await imageForUpload(g.habitPhotoFile));
+        }
+        data.set('mesures_json',JSON.stringify(payload));
+        button.innerHTML='<span class="spinner-border spinner-border-sm me-2"></span>Enregistrement...';
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),45000);
+        const response=await fetch(e.target.action,{method:'POST',body:data,headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'},signal:controller.signal});
+        clearTimeout(timeout);
+        const contentType=response.headers.get('content-type')||'';
+        const json=contentType.includes('application/json')?await response.json():null;
+        if(!response.ok){
+            if(response.status===419)throw new Error('Session expirée. Rechargez la page puis réessayez.');
+            if(response.status===413)throw new Error('Photos trop lourdes. Réduisez les images puis réessayez.');
+            throw new Error(json?.message||Object.values(json?.errors||{}).flat().join('\n')||`Erreur serveur (${response.status})`);
+        }
+        if(!json)throw new Error('Réponse serveur invalide. Vérifiez la connexion puis réessayez.');
+        const redirectUrl=json.redirect||'{{ route('clients.index', [], false) }}';
+        if(json.receipt&&window.showReceiptPopup){
+            Promise.race([
+                window.showReceiptPopup(json.receipt),
+                new Promise(resolve=>setTimeout(resolve,3500))
+            ]).finally(()=>{window.location.href=redirectUrl});
+        }else{
+            await Swal.fire({icon:'success',title:'Client enregistré !',text:json.message,timer:1600,showConfirmButton:false});
+            window.location.href=redirectUrl;
+        }
+    }catch(error){
+        notify('error','Erreur',error.name==='AbortError'?'Connexion trop lente ou interrompue. Vérifiez le réseau puis réessayez.':error.message);
+        button.disabled=false;
+        button.innerHTML='<i class="bx bx-save me-2"></i>Enregistrer le client';
+    }
+};
 // Bouton + pour 2ème mesure + virgule→point
 document.querySelectorAll('.input-dual-wrap').forEach(wrap=>{
     const primary=wrap.querySelector('.measure-value');

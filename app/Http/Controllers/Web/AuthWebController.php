@@ -46,8 +46,10 @@ class AuthWebController extends Controller
         $request->merge(['telephone' => $rawIdentifier, 'password' => trim($rawPassword)]);
 
         $request->validate([
-            'telephone' => 'required|string|max:30',
-            'password' => 'required',
+            'telephone' => ['required', 'string', 'max:30', 'regex:/^\+?[0-9\s().-]{6,30}$/'],
+            'password' => ['required'],
+        ], [
+            'telephone.regex' => 'Le numéro de téléphone ne doit contenir que des chiffres, espaces, +, tirets ou parenthèses.',
         ]);
 
         $throttleKey = $this->loginThrottleKey($rawIdentifier, $request->ip());

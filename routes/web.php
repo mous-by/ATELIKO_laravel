@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DocumentationController;
 use App\Http\Controllers\Web\AbonnementWebController;
 use App\Http\Controllers\Web\AdminSubscriptionWebController;
 use App\Http\Controllers\Web\AffectationWebController;
@@ -70,7 +71,10 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     Route::put('/admin/subscriptions/ateliers/{atelierId}/dates', [AdminSubscriptionWebController::class, 'updateAtelierSubscriptionDates'])->name('admin.subscriptions.dates');
     Route::post('/admin/subscriptions/payments/{paymentId}/approve', [AdminSubscriptionWebController::class, 'approveSubscriptionPayment'])->name('admin.subscriptions.payments.approve');
     Route::post('/admin/subscriptions/payments/{paymentId}/reject', [AdminSubscriptionWebController::class, 'rejectSubscriptionPayment'])->name('admin.subscriptions.payments.reject');
-    Route::view('/documentation', 'documentation')->name('documentation');
+    Route::get('/documentation', function () {
+        return view('documentation.index');
+    })->name('documentation');
+    Route::get('/documentation/download/{format}', [DocumentationController::class, 'download'])->name('documentation.download');
 
     Route::prefix('parametres')->name('parametres.')->group(function () {
         Route::get('/', [ParametreWebController::class, 'index'])->name('index');

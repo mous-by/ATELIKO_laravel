@@ -384,7 +384,9 @@
                     <input id="inputPhone" type="tel" name="telephone"
                            class="form-control @error('telephone') is-invalid @enderror"
                            placeholder="Ex : 74 74 56 69"
-                           inputmode="tel" autocomplete="tel"
+                           inputmode="tel" autocomplete="tel" maxlength="30"
+                           pattern="[0-9+ .()-]{6,30}"
+                           title="Saisissez uniquement des chiffres, espaces, +, tirets ou parenthèses."
                            value="{{ old('telephone') }}" required autofocus>
                 </div>
             </div>

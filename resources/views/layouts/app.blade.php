@@ -188,10 +188,12 @@
     $subModalData = null;
     $subBlockedEmployee = null; // pour SECRETAIRE/TAILLEUR avec atelier bloqué
     $pendingPaymentsCount = 0;
+    $atelierHasLifetime = false; // licence à vie (plan ACHAT) : atelier actif sans date de fin
 
     if ($user->isProprietaire()) {
         $abonnementModal = \App\Models\AbonnementAtelier::where('atelier_id', $user->atelier_id)
             ->with('plan')->latest()->first();
+        $atelierHasLifetime = $abonnementModal && $abonnementModal->statut === 'ACTIVE' && is_null($abonnementModal->date_fin);
         $joursRestantsModal = $abonnementModal?->date_fin
             ? (int) now()->diffInDays($abonnementModal->date_fin, false)
             : null;
@@ -256,7 +258,7 @@
             <li class="{{ request()->routeIs('paiements.*') ? 'mm-active' : '' }}"><a href="{{ route('paiements.index') }}"><div class="parent-icon"><i class="bx bx-wallet"></i></div><div class="menu-title">Paiements</div></a></li>
             @endif
             <li class="{{ request()->routeIs('documentation') ? 'mm-active' : '' }}"><a href="{{ route('documentation') }}"><div class="parent-icon"><i class="bx bx-book"></i></div><div class="menu-title">Documentation</div></a></li>
-            @if($user->isProprietaire())
+            @if($user->isProprietaire() && !$atelierHasLifetime)
             <li class="{{ request()->routeIs('abonnement.*') ? 'mm-active' : '' }}">
                 <a href="{{ route('abonnement.index') }}">
                     <div class="parent-icon"><i class="bx bx-badge-check"></i></div>

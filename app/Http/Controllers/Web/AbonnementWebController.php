@@ -33,7 +33,9 @@ class AbonnementWebController extends Controller
             $expireBientot = !$blocked && $joursRestants <= 7;
         }
 
-        $plans    = AbonnementPlan::where('actif', true)->orderBy('duree_mois')->get();
+        // Plans self-service (réabonnement) : on exclut les plans à vie (duree_mois = 0, ex: ACHAT),
+        // attribués par le SuperAdmin uniquement.
+        $plans    = AbonnementPlan::where('actif', true)->where('duree_mois', '>', 0)->orderBy('duree_mois')->get();
         $paiements = $abonnement
             ? AbonnementPaiement::where('abonnement_id', $abonnement->id)->orderByDesc('created_at')->get()
             : collect();
@@ -62,6 +64,8 @@ class AbonnementWebController extends Controller
         ]);
 
         $plan      = AbonnementPlan::where('code', $request->plan_code)->where('actif', true)->firstOrFail();
+        // La licence à vie (duree_mois = 0, ex: ACHAT) est attribuée par le SuperAdmin uniquement.
+        abort_if($plan->duree_mois <= 0, 422, "Ce plan n'est pas disponible à la souscription en ligne.");
         $atelierId = $user->atelier_id;
 
         $abonnement = AbonnementAtelier::where('atelier_id', $atelierId)->first();
@@ -112,6 +116,8 @@ class AbonnementWebController extends Controller
         $atelierId = $blockedLogin['atelier_id'];
         $userId    = $blockedLogin['user_id'];
         $plan      = AbonnementPlan::where('code', $request->plan_code)->where('actif', true)->firstOrFail();
+        // La licence à vie (duree_mois = 0, ex: ACHAT) est attribuée par le SuperAdmin uniquement.
+        abort_if($plan->duree_mois <= 0, 422, "Ce plan n'est pas disponible à la souscription en ligne.");
 
         $abonnement = AbonnementAtelier::where('atelier_id', $atelierId)->first();
         if (!$abonnement) {

@@ -199,7 +199,8 @@
         $shouldShowModal = $joursRestantsModal !== null && $joursRestantsModal >= 0 && $joursRestantsModal <= 7 && !$blockedModal;
 
         if ($blockedModal || $shouldShowModal) {
-            $plansModal = \App\Models\AbonnementPlan::where('actif', true)->get();
+            // Self-service : on exclut les plans à vie (duree_mois = 0, ex: ACHAT), réservés au SuperAdmin.
+            $plansModal = \App\Models\AbonnementPlan::where('actif', true)->where('duree_mois', '>', 0)->get();
             // Vérifier s'il y a un paiement en attente
             $hasPendingPaymentModal = $abonnementModal && \App\Models\AbonnementPaiement::where('abonnement_id', $abonnementModal->id)->where('statut', 'PENDING')->exists();
             $dernierPaiementRejeté = $abonnementModal && \App\Models\AbonnementPaiement::where('abonnement_id', $abonnementModal->id)->where('statut', 'FAILED')->orderByDesc('created_at')->first();

@@ -71,7 +71,8 @@ class ParametreWebController extends Controller
                     'plan_id'     => $plan->id,
                     'statut'      => 'ACTIVE',
                     'date_debut'  => now(),
-                    'date_fin'    => now()->addMonths($plan->duree_mois),
+                    // duree_mois <= 0 (ex: plan ACHAT) => licence à vie : pas de date de fin.
+                    'date_fin'    => $plan->duree_mois > 0 ? now()->addMonths($plan->duree_mois) : null,
                 ]);
             }
         }
@@ -104,13 +105,14 @@ class ParametreWebController extends Controller
                         'plan_id'    => $plan->id,
                         'statut'     => 'ACTIVE',
                         'date_debut' => now(),
-                        'date_fin'   => now()->addMonths($plan->duree_mois),
+                        // duree_mois <= 0 (ex: plan ACHAT) => licence à vie : pas de date de fin.
+                        'date_fin'   => $plan->duree_mois > 0 ? now()->addMonths($plan->duree_mois) : null,
                     ]);
                 } elseif ($abonnement->plan?->code !== $planCode) {
                     $abonnement->plan_id    = $plan->id;
                     $abonnement->statut     = 'ACTIVE';
                     $abonnement->date_debut = now();
-                    $abonnement->date_fin   = now()->addMonths($plan->duree_mois);
+                    $abonnement->date_fin   = $plan->duree_mois > 0 ? now()->addMonths($plan->duree_mois) : null;
                     $abonnement->save();
                 }
             }
@@ -130,7 +132,8 @@ class ParametreWebController extends Controller
     public function storePlan(Request $request)
     {
         abort_unless(Auth::user()->isSuperAdmin(), 403);
-        $data = $request->validate(['code'=>'required|string|max:50|unique:abonnement_plan,code','libelle'=>'required|string|max:150','duree_mois'=>'required|integer|min:1','prix'=>'required|numeric|min:1','devise'=>'required|string|max:10']);
+        // duree_mois=0 autorisé = licence à vie (plan ACHAT). prix=0 autorisé.
+        $data = $request->validate(['code'=>'required|string|max:50|unique:abonnement_plan,code','libelle'=>'required|string|max:150','duree_mois'=>'required|integer|min:0','prix'=>'required|numeric|min:0','devise'=>'required|string|max:10']);
         $data['code'] = strtoupper($data['code']);
         $data['devise'] = strtoupper($data['devise']);
         $data['actif'] = $request->boolean('actif', true);
@@ -141,7 +144,8 @@ class ParametreWebController extends Controller
     public function updatePlan(Request $request, AbonnementPlan $plan)
     {
         abort_unless(Auth::user()->isSuperAdmin(), 403);
-        $data = $request->validate(['libelle'=>'required|string|max:150','duree_mois'=>'required|integer|min:1','prix'=>'required|numeric|min:1','devise'=>'required|string|max:10']);
+        // duree_mois=0 autorisé = licence à vie (plan ACHAT). prix=0 autorisé.
+        $data = $request->validate(['libelle'=>'required|string|max:150','duree_mois'=>'required|integer|min:0','prix'=>'required|numeric|min:0','devise'=>'required|string|max:10']);
         $data['devise'] = strtoupper($data['devise']);
         $data['actif'] = $request->boolean('actif');
         $plan->update($data);

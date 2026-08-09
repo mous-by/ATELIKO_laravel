@@ -25,8 +25,8 @@ class AdminSubscriptionController extends Controller
         $data = $request->validate([
             'code' => 'required|string|max:50|unique:abonnement_plan,code',
             'libelle' => 'required|string|max:150',
-            'duree_mois' => 'required_without:dureeMois|integer|min:1',
-            'dureeMois' => 'nullable|integer|min:1',
+            'duree_mois' => 'required_without:dureeMois|integer|min:0',
+            'dureeMois' => 'nullable|integer|min:0',
             'prix' => 'required|numeric|min:0',
             'devise' => 'nullable|string|max:10',
             'actif' => 'nullable|boolean',
@@ -50,8 +50,8 @@ class AdminSubscriptionController extends Controller
         $plan = AbonnementPlan::where('code', $code)->firstOrFail();
         $data = $request->validate([
             'libelle' => 'nullable|string|max:150',
-            'duree_mois' => 'nullable|integer|min:1',
-            'dureeMois' => 'nullable|integer|min:1',
+            'duree_mois' => 'nullable|integer|min:0',
+            'dureeMois' => 'nullable|integer|min:0',
             'prix' => 'nullable|numeric|min:0',
             'devise' => 'nullable|string|max:10',
             'actif' => 'nullable|boolean',
@@ -126,7 +126,8 @@ class AdminSubscriptionController extends Controller
         $abonnement->plan_id = $plan->id;
         $abonnement->statut = 'ACTIVE';
         $abonnement->date_debut = $debut;
-        $abonnement->date_fin = $debut->copy()->addMonths($plan->duree_mois);
+        // duree_mois <= 0 (ex: plan ACHAT) => licence à vie : pas de date de fin.
+        $abonnement->date_fin = $plan->duree_mois > 0 ? $debut->copy()->addMonths($plan->duree_mois) : null;
         $abonnement->save();
 
         return response()->json(['message' => 'Abonnement activé', 'abonnement' => $this->formatAbonnement($abonnement->load('plan'))]);
@@ -180,7 +181,11 @@ class AdminSubscriptionController extends Controller
             $months = $plan?->duree_mois ?? 1;
             $abonnement->statut = 'ACTIVE';
             $abonnement->plan_id = $plan?->id ?? $abonnement->plan_id;
-            if (!$abonnement->date_fin || $abonnement->date_fin->isPast()) {
+            if ($months <= 0) {
+                // Licence à vie (plan ACHAT) : pas de date de fin.
+                $abonnement->date_debut = now();
+                $abonnement->date_fin = null;
+            } elseif (!$abonnement->date_fin || $abonnement->date_fin->isPast()) {
                 $abonnement->date_debut = now();
                 $abonnement->date_fin = now()->addMonths($months);
             } else {

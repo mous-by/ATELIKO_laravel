@@ -120,7 +120,8 @@ class AuthWebController extends Controller
                         ->where('statut', 'PENDING')->exists();
                     $failedPayment = $abonnement ? AbonnementPaiement::where('abonnement_id', $abonnement->id)
                         ->where('statut', 'FAILED')->orderByDesc('created_at')->first() : null;
-                    $plans = AbonnementPlan::where('actif', true)->orderBy('duree_mois')->get()
+                    // Self-service : on exclut les plans à vie (duree_mois = 0, ex: ACHAT), réservés au SuperAdmin.
+                    $plans = AbonnementPlan::where('actif', true)->where('duree_mois', '>', 0)->orderBy('duree_mois')->get()
                         ->map(fn($p) => ['code' => $p->code, 'libelle' => $p->libelle, 'prix' => $p->prix, 'duree_mois' => $p->duree_mois, 'devise' => $p->devise])
                         ->toArray();
 

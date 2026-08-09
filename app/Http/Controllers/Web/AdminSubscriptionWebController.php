@@ -64,7 +64,8 @@ class AdminSubscriptionWebController extends Controller
         $abonnement->plan_id    = $plan->id;
         $abonnement->statut     = 'ACTIVE';
         $abonnement->date_debut = $debut;
-        $abonnement->date_fin   = $debut->copy()->addMonths($plan->duree_mois);
+        // duree_mois <= 0 (ex: plan ACHAT) => licence à vie : pas de date de fin.
+        $abonnement->date_fin   = $plan->duree_mois > 0 ? $debut->copy()->addMonths($plan->duree_mois) : null;
         $abonnement->save();
 
         $message = "Abonnement activé — plan {$plan->libelle} appliqué.";
@@ -134,7 +135,11 @@ class AdminSubscriptionWebController extends Controller
             $abonnement->statut  = 'ACTIVE';
             $abonnement->plan_id = $plan ? $plan->id : $abonnement->plan_id;
 
-            if (!$abonnement->date_fin || $abonnement->date_fin < now()) {
+            if ($mois <= 0) {
+                // Licence à vie (plan ACHAT) : pas de date de fin.
+                $abonnement->date_debut = now();
+                $abonnement->date_fin   = null;
+            } elseif (!$abonnement->date_fin || $abonnement->date_fin < now()) {
                 $abonnement->date_debut = now();
                 $abonnement->date_fin   = now()->addMonths($mois);
             } else {

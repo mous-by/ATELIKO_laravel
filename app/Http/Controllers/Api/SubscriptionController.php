@@ -23,7 +23,9 @@ class SubscriptionController extends Controller
 
     public function plans()
     {
-        return response()->json(AbonnementPlan::where('actif', true)->orderBy('duree_mois')->get()->map(fn ($p) => $this->formatPlan($p)));
+        // Plans self-service (réabonnement client) : on exclut les plans à vie (duree_mois = 0,
+        // ex: ACHAT), attribués par le SuperAdmin uniquement.
+        return response()->json(AbonnementPlan::where('actif', true)->where('duree_mois', '>', 0)->orderBy('duree_mois')->get()->map(fn ($p) => $this->formatPlan($p)));
     }
 
     public function payments(Request $request)
@@ -54,6 +56,8 @@ class SubscriptionController extends Controller
         ]);
 
         $plan = AbonnementPlan::where('code', $request->plan_code)->where('actif', true)->firstOrFail();
+        // La licence à vie (duree_mois = 0, ex: ACHAT) est attribuée par le SuperAdmin uniquement.
+        abort_if($plan->duree_mois <= 0, 422, "Ce plan n'est pas disponible à la souscription en ligne.");
         $abonnement = AbonnementAtelier::firstOrCreate(
             ['atelier_id' => $user->atelier_id],
             [

@@ -17,6 +17,7 @@ class ModeleController extends Controller
             'categorie' => 'required|in:ROBE,JUPE,HOMME,ENFANT,AUTRE',
             'atelier_id' => 'required|uuid|exists:ateliers,id',
         ]);
+        $this->autoriserModele($request->atelier_id, true);
 
         $data = [
             'id' => Str::uuid(),
@@ -42,6 +43,7 @@ class ModeleController extends Controller
 
     public function indexByAtelier($atelierId)
     {
+        $this->autoriserModele($atelierId, false);
         $modeles = Modele::where('atelier_id', $atelierId)
             ->orderBy('date_creation', 'desc')
             ->get();
@@ -50,12 +52,14 @@ class ModeleController extends Controller
 
     public function showByAtelier($id, $atelierId)
     {
+        $this->autoriserModele($atelierId, false);
         $modele = Modele::where('atelier_id', $atelierId)->findOrFail($id);
         return response()->json($this->format($modele, true));
     }
 
     public function updateByAtelier(Request $request, $id, $atelierId)
     {
+        $this->autoriserModele($atelierId, true);
         $modele = Modele::where('atelier_id', $atelierId)->findOrFail($id);
 
         $modele->fill($request->only(['nom', 'description', 'prix', 'categorie']));
@@ -76,6 +80,7 @@ class ModeleController extends Controller
 
     public function destroyByAtelier($id, $atelierId)
     {
+        $this->autoriserModele($atelierId, true);
         $modele = Modele::where('atelier_id', $atelierId)->findOrFail($id);
         if ($modele->photo_path) Storage::disk('public')->delete($modele->photo_path);
         if ($modele->video_path) Storage::disk('public')->delete($modele->video_path);
@@ -85,6 +90,7 @@ class ModeleController extends Controller
 
     public function uploadPhoto(Request $request, $id, $atelierId)
     {
+        $this->autoriserModele($atelierId, true);
         $request->validate(['photo' => 'required|image|max:10240']);
         $modele = Modele::where('atelier_id', $atelierId)->findOrFail($id);
         if ($modele->photo_path) Storage::disk('public')->delete($modele->photo_path);
@@ -94,6 +100,7 @@ class ModeleController extends Controller
 
     public function deletePhoto($id, $atelierId)
     {
+        $this->autoriserModele($atelierId, true);
         $modele = Modele::where('atelier_id', $atelierId)->findOrFail($id);
         if ($modele->photo_path) {
             Storage::disk('public')->delete($modele->photo_path);
@@ -104,18 +111,21 @@ class ModeleController extends Controller
 
     public function activate($id, $atelierId)
     {
+        $this->autoriserModele($atelierId, true);
         Modele::where('atelier_id', $atelierId)->findOrFail($id)->update(['est_actif' => true]);
         return response()->noContent();
     }
 
     public function deactivate($id, $atelierId)
     {
+        $this->autoriserModele($atelierId, true);
         Modele::where('atelier_id', $atelierId)->findOrFail($id)->update(['est_actif' => false]);
         return response()->noContent();
     }
 
     public function search(Request $request, $atelierId)
     {
+        $this->autoriserModele($atelierId, false);
         $q = $request->q ?? '';
         $modeles = Modele::where('atelier_id', $atelierId)
             ->where('nom', 'like', "%$q%")
@@ -125,6 +135,7 @@ class ModeleController extends Controller
 
     public function byCategorie($atelierId, $categorie)
     {
+        $this->autoriserModele($atelierId, false);
         $modeles = Modele::where('atelier_id', $atelierId)
             ->where('categorie', $categorie)
             ->get();
@@ -133,6 +144,7 @@ class ModeleController extends Controller
 
     public function count($atelierId)
     {
+        $this->autoriserModele($atelierId, false);
         return response()->json(Modele::where('atelier_id', $atelierId)->count());
     }
 
@@ -148,6 +160,13 @@ class ModeleController extends Controller
         $path = storage_path('app/public/model_video/' . $filename);
         if (!file_exists($path)) abort(404);
         return response()->file($path);
+    }
+
+    private function autoriserModele(string $atelierId, bool $modification): void
+    {
+        $user = request()->user();
+        $this->atelierAutorise($user, $atelierId);
+        abort_if($modification && $user->isTailleur(), 403);
     }
 
     private function format(Modele $m, bool $full = false): array

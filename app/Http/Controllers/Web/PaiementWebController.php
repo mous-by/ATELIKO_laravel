@@ -32,7 +32,8 @@ class PaiementWebController extends Controller
                 'montantPaye' => $c->paiements->where('type_paiement', 'CLIENT')->sum('montant'),
                 'montantRestant' => max(0, $c->mesures->sum('prix') - $c->paiements->where('type_paiement', 'CLIENT')->sum('montant')),
                 'nbMesuresSansLivraison' => $c->mesures->whereNull('date_livraison')->count(),
-                'estSolde' => $c->mesures->sum('prix') > 0 && $c->paiements->where('type_paiement', 'CLIENT')->sum('montant') >= $c->mesures->sum('prix'),
+                'prixADefinir' => $c->prixADefinir(),
+                'estSolde' => !$c->prixADefinir() && $c->mesures->sum('prix') > 0 && $c->paiements->where('type_paiement', 'CLIENT')->sum('montant') >= $c->mesures->sum('prix'),
             ]);
 
         $tailleurs = Utilisateur::where('atelier_id', $atelierId)->where('role', 'TAILLEUR')->get()
@@ -62,7 +63,7 @@ class PaiementWebController extends Controller
 
     public function storeClient(Request $request)
     {
-        $request->validate(['client_id' => 'required|uuid', 'montant' => 'required|numeric|min:0.01']);
+        $request->validate(['client_id' => 'required|uuid', 'montant' => 'required|numeric|min:0.01', 'moyen' => 'nullable|in:ESPECES,MOBILE_MONEY,VIREMENT,CARTE']);
         $user = Auth::user();
         $client = Client::with(['mesures', 'paiements'])
             ->where('atelier_id', $user->atelier_id)
@@ -72,6 +73,10 @@ class PaiementWebController extends Controller
         $dejaPaye = (float) $client->paiements->where('type_paiement', 'CLIENT')->sum('montant');
         $resteAPayer = max(0, $totalDu - $dejaPaye);
         $montant = (float) $request->montant;
+
+        if ($resteAPayer <= 0 && $client->prixADefinir()) {
+            return $this->paymentError($request, 'Le prix d’un habit n’est pas encore défini. Indiquez d’abord son prix dans la fiche du client.');
+        }
 
         if ($totalDu <= 0 || $resteAPayer <= 0) {
             return $this->paymentError($request, 'Ce client a déjà soldé. Aucun paiement en plus n’est autorisé.');
@@ -95,7 +100,7 @@ class PaiementWebController extends Controller
         ]);
 
         $totalPaye = $dejaPaye + $montant;
-        if ($totalDu > 0 && $totalPaye >= $totalDu) {
+        if ($totalDu > 0 && $totalPaye >= $totalDu && !$client->prixADefinir()) {
             $this->activateReadyRendezvousForClient($client);
         }
 
@@ -116,6 +121,7 @@ class PaiementWebController extends Controller
                     'totalDu' => (float) $totalDu,
                     'avancePaye' => (float) $totalPaye,
                     'resteAPayer' => (float) max(0, $totalDu - $totalPaye),
+                    'prixADefinir' => $client->prixADefinir(),
                     'atelierNom' => $atelierNom,
                     'messageMarketing' => 'Merci pour votre confiance en ' . $atelierNom . ' !',
                 ],
@@ -127,7 +133,7 @@ class PaiementWebController extends Controller
 
     public function storeTailleur(Request $request)
     {
-        $request->validate(['tailleur_id' => 'required|uuid', 'montant' => 'required|numeric|min:0.01']);
+        $request->validate(['tailleur_id' => 'required|uuid', 'montant' => 'required|numeric|min:0.01', 'moyen' => 'nullable|in:ESPECES,MOBILE_MONEY,VIREMENT,CARTE']);
         $user = Auth::user();
         $tailleur = Utilisateur::where('atelier_id', $user->atelier_id)
             ->where('role', 'TAILLEUR')
@@ -168,7 +174,8 @@ class PaiementWebController extends Controller
 
     public function recuClient($clientId)
     {
-        $client = Client::with(['mesures', 'paiements', 'atelier'])->findOrFail($clientId);
+        $client = Client::with(['mesures', 'paiements', 'atelier'])
+            ->where('atelier_id', Auth::user()->atelier_id)->findOrFail($clientId);
         $montantTotal = $client->mesures->sum('prix');
         $montantPaye  = $client->paiements->where('type_paiement', 'CLIENT')->sum('montant');
 
@@ -187,6 +194,7 @@ class PaiementWebController extends Controller
                     'totalDu'          => (float) $montantTotal,
                     'avancePaye'       => (float) $montantPaye,
                     'resteAPayer'      => (float) max(0, $montantTotal - $montantPaye),
+                    'prixADefinir'     => $client->prixADefinir(),
                     'atelierNom'       => $atelierNom,
                     'messageMarketing' => 'Merci pour votre confiance chez ' . $atelierNom . ' !',
                 ],
@@ -220,7 +228,7 @@ class PaiementWebController extends Controller
 
     public function recuTailleur($tailleurId)
     {
-        $tailleur = Utilisateur::findOrFail($tailleurId);
+        $tailleur = Utilisateur::where('atelier_id', Auth::user()->atelier_id)->findOrFail($tailleurId);
         $paiements = Paiement::where('tailleur_id', $tailleurId)->where('type_paiement', 'TAILLEUR')->get();
         $totalDu = Affectation::where('tailleur_id', $tailleurId)->whereIn('statut', ['TERMINE', 'VALIDE'])->sum('prix_tailleur');
         $totalPaye = $paiements->sum('montant');

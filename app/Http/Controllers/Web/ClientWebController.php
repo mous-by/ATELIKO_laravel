@@ -84,7 +84,9 @@ class ClientWebController extends Controller
 
         $totalNouvelleCommande = (float) $vetements->sum(fn ($v) => (float) ($v['prix'] ?? 0));
         $avanceDemandee = (float) ($request->avance ?? 0);
-        if ($avanceDemandee > $totalNouvelleCommande) {
+        // Le prix est optionnel : sans prix sur chaque vêtement, le total est inconnu et l'avance n'est pas plafonnée.
+        $totalConnu = $vetements->every(fn ($v) => (float) ($v['prix'] ?? 0) > 0);
+        if ($totalConnu && $avanceDemandee > $totalNouvelleCommande) {
             $message = 'Montant trop élevé : l’avance ne peut pas dépasser le total de la commande ('
                 . number_format($totalNouvelleCommande, 0, ',', ' ')
                 . ' FCFA).';
@@ -190,6 +192,8 @@ class ClientWebController extends Controller
                     'totalDu' => $totalDu,
                     'avancePaye' => $avancePaye,
                     'resteAPayer' => max(0, $totalDu - $avancePaye),
+                    'prixADefinir' => collect($vetements)->contains(fn ($v) => (float) ($v['prix'] ?? 0) <= 0),
+                    'moyenPaiement' => $request->avance_moyen ?: 'ESPECES',
                     'atelierNom' => $atelierNom,
                     'messageMarketing' => 'Merci pour votre confiance en ' . $atelierNom . ' !',
                 ],
@@ -389,6 +393,10 @@ class ClientWebController extends Controller
         $dejaPaye = (float) $client->paiements->where('type_paiement', 'CLIENT')->sum('montant');
         $resteAPayer = max(0, $totalDu - $dejaPaye);
         $montant = (float) $request->montant;
+
+        if ($resteAPayer <= 0 && $client->prixADefinir()) {
+            return redirect()->back()->withInput()->with('error', 'Le prix d’un habit n’est pas encore défini. Indiquez d’abord son prix dans la fiche du client.');
+        }
 
         if ($totalDu <= 0 || $resteAPayer <= 0) {
             return redirect()->back()->withInput()->with('error', 'Ce client a déjà soldé. Aucun paiement en plus n’est autorisé.');

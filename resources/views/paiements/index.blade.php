@@ -114,8 +114,9 @@ html.dark-theme .text-success{color:#64d68a!important}
     @forelse($clients as $c)
     @php
         $pct    = $c['montantTotal'] > 0 ? min(100, round(($c['montantPaye']/$c['montantTotal'])*100)) : 0;
-        $solde  = $c['montantRestant'] <= 0 && $c['montantTotal'] > 0;
-        $vide   = $c['montantTotal'] <= 0;
+        $solde  = $c['estSolde'];
+        $aDefinir = $c['prixADefinir'];
+        $vide   = $c['montantTotal'] <= 0 && !$aDefinir;
     @endphp
     <div class="col-12 col-md-6 col-xl-4 client-card-wrap"
          data-search="{{ Str::lower($c['nom'].' '.($c['contact']??'')) }}"
@@ -134,6 +135,8 @@ html.dark-theme .text-success{color:#64d68a!important}
                     </div>
                     @if($vide)
                         <span class="badge-vide">Aucune commande</span>
+                    @elseif($aDefinir)
+                        <span class="badge-attente">Prix à définir</span>
                     @elseif($solde)
                         <span class="badge-solde">✓ Soldé</span>
                     @else
@@ -161,15 +164,15 @@ html.dark-theme .text-success{color:#64d68a!important}
                     </div>
                     <div class="d-flex justify-content-between align-items-center border-top pt-2">
                         <span class="fw-bold small">Reste à payer</span>
-                        <span class="montant-restant {{ $c['montantRestant']>0?'text-danger':'text-success' }}">
-                            {{ number_format($c['montantRestant'],0,',',' ') }}&nbsp;<small style="font-size:13px;font-weight:600">FCFA</small>
+                        <span class="montant-restant {{ $aDefinir || $c['montantRestant']>0?'text-danger':'text-success' }}">
+                            @if($aDefinir)<small style="font-size:15px;font-weight:700">À définir</small>@else{{ number_format($c['montantRestant'],0,',',' ') }}&nbsp;<small style="font-size:13px;font-weight:600">FCFA</small>@endif
                         </span>
                     </div>
                 </div>
 
                 {{-- Boutons --}}
                 <div class="d-flex flex-wrap gap-2 mt-3">
-                    @if(!$solde && !$vide)
+                    @if($c['montantRestant'] > 0)
                     <button class="btn btn-success btn-sm flex-fill btn-payer"
                         data-id="{{ $c['id'] }}"
                         data-nom="{{ $c['nom'] }}"

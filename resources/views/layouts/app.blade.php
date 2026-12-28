@@ -424,19 +424,9 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-medium">Mode de paiement <span class="text-danger">*</span></label>
-                            <select name="mode_paiement" class="form-select" id="modalModePaiement" required>
-                                <option value="">-- Choisir --</option>
-                                <option value="ORANGE_MONEY">Orange Money</option>
-                                <option value="WAVE">Wave</option>
-                                <option value="MOBICASH">MobiCash</option>
-                            </select>
-                        </div>
-                        <div class="col-12" id="modalNumeroDiv" style="display:none">
-                            <div class="alert alert-info py-2 mb-0">
-                                <i class="bx bx-phone me-2"></i>Numéro à utiliser : <strong id="modalNumeroAffiche"></strong>
-                            </div>
+                        <div class="col-12">
+                            <label class="form-label fw-medium">Payer avec <span class="text-danger">*</span></label>
+                            @include('partials.choix-canal-depot', ['prefixe' => 'modal'])
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-medium">Référence de transaction</label>
@@ -628,6 +618,10 @@
 </div>
 <script src="{{ asset('assets/js/jquery.min.js') }}"></script>
 <script src="{{ asset('assets/js/bootstrap.bundle.min.js') }}"></script>
+<script>
+// Bootstrap 5.0.0-beta1 n'a pas encore getOrCreateInstance.
+[bootstrap.Modal, bootstrap.Alert].forEach(C => { C.getOrCreateInstance = C.getOrCreateInstance || (el => C.getInstance(el) || new C(el)); });
+</script>
 <script>
 (()=>{
     // Sidebar toggle
@@ -898,21 +892,6 @@
         var el = document.getElementById('modalAbonnement');
         if (el) { new bootstrap.Modal(el).show(); }
     }
-
-    var nums = { ORANGE_MONEY: '74 74 56 69', WAVE: '74 74 56 69', MOBICASH: '67 20 57 36' };
-    var sel = document.getElementById('modalModePaiement');
-    if (sel) {
-        sel.addEventListener('change', function() {
-            var div = document.getElementById('modalNumeroDiv');
-            var num = document.getElementById('modalNumeroAffiche');
-            if (this.value && nums[this.value]) {
-                num.textContent = nums[this.value];
-                div.style.display = 'block';
-            } else {
-                div.style.display = 'none';
-            }
-        });
-    }
 })();
 </script>
 @endif
@@ -1097,48 +1076,32 @@
         ].join('\n');
     }
 
+    // Prix pas encore fixé : on n'affiche jamais « 0 », le client croirait avoir tout payé.
+    function fmtTotal(r) { return r.prixADefinir ? 'À définir' : fmtM(r.totalDu); }
+    function fmtReste(r) { return r.prixADefinir ? 'À définir' : fmtM(r.resteAPayer); }
+
+    // Message court : le détail est dans le reçu joint (PDF ou image).
     function buildWaText(r) {
         var nom = r.atelierNom || 'ATELIKO';
-        var isRDV = r.typeTicket === 'RDV';
+        var lignes = ['*' + nom + '*', 'Bonjour ' + (r.beneficiaire || '') + ','];
         if (r.typeTicket === 'RDV_READY') {
-            return [
-                '*' + nom + '*',
-                'Bonjour ' + (r.beneficiaire || '') + ',',
-                r.readyMessage || 'Votre commande est prête. Vous pouvez passer la récupérer.',
-                r.nomModele ? 'Habit : ' + r.nomModele : null,
-                r.dateRdv ? 'Rendez-vous : ' + r.dateRdv : null,
-                r.resteAPayer > 0 ? 'Reste à payer : ' + fmtM(r.resteAPayer) : null,
-                '',
-                'L’image du reçu est jointe à ce message.',
-                r.messageMarketing || ('Merci pour votre confiance chez ' + nom + ' !')
-            ].filter(function (l) { return l !== null && l !== undefined; }).join('\n');
+            lignes.push(r.readyMessage || 'Votre commande est prête. Vous pouvez passer la récupérer.');
+        } else if (r.typeTicket === 'RDV') {
+            lignes.push('Votre rendez-vous est confirmé' + (r.dateRdv ? ' : ' + r.dateRdv : '') + '.');
+        } else {
+            lignes.push('Voici votre reçu ' + (r.reference || '') + '.');
         }
-        var lines = isRDV ? [
-            '*' + nom + '*',
-            'Bonjour ' + (r.beneficiaire || '') + ',',
-            'Votre rendez-vous est confirmé.',
-            r.dateRdv          ? 'Date RDV : ' + r.dateRdv : null,
-            r.type_rendezvous  ? 'Type : '    + r.type_rendezvous : null,
-            '',
-            r.messageMarketing || ('Nous vous attendons chez ' + nom + '. Merci !')
-        ] : [
-            '*' + nom + '*',
-            r.statut || 'Reçu client',
-            'Référence : '   + (r.reference    || ''),
-            'Date : '        + (r.dateFormatted || ''),
-            'Client : '      + (r.beneficiaire  || ''),
-            r.nomModele ? 'Modèle : ' + r.nomModele : null,
-            r.montant   ? 'Encaissé : ' + fmtM(r.montant) : null,
-            'Total dû : '     + fmtM(r.totalDu),
-            'Payé : '         + fmtM(r.avancePaye),
-            'Reste à payer : '+ fmtM(r.resteAPayer),
-            '',
-            r.messageMarketing || ('Merci pour votre confiance chez ' + nom + ' !')
-        ];
-        return lines.filter(function (l) { return l !== null && l !== undefined; }).join('\n');
+        return lignes.join('\n');
     }
 
-    function buildTicketHtml(r, qrDataUrl) {
+    function echapper(v) {
+        return typeof v !== 'string' ? v : v.replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
+    }
+
+    function buildTicketHtml(recu, qrDataUrl) {
+        // Noms et textes saisis à la main : échappés avant d'entrer dans le HTML.
+        var r = {};
+        Object.keys(recu).forEach(function (k) { r[k] = echapper(recu[k]); });
         var isRDV  = r.typeTicket === 'RDV' || r.typeTicket === 'RDV_READY';
         var atelier = r.atelierNom || 'ATELIKO';
         var DIV = '<div style="text-align:center;color:#777;margin:8px 0;font-size:11px">--------------------------------</div>';
@@ -1168,16 +1131,16 @@
         if (isRDV) {
             s += '<div style="border:1.2px solid #2d2d2d;padding:10px 6px;margin:8px 0;text-align:center;background:#f5f5f5">';
             s += '<div style="font-size:10px;font-weight:900;text-transform:uppercase;color:#5f5f5f;letter-spacing:.5px;margin-bottom:4px">'
-              + (r.resteAPayer > 0 ? 'Solde à régler avant récupération' : 'Habit prêt à récupérer') + '</div>';
+              + (r.typeTicket === 'RDV' ? 'Votre rendez-vous' : r.prixADefinir ? 'Prix à définir avant récupération' : r.resteAPayer > 0 ? 'Solde à régler avant récupération' : 'Habit prêt à récupérer') + '</div>';
             if (r.dateRdv)         s += '<div style="font-size:11px">Rendez-vous : ' + r.dateRdv + '</div>';
-            if (r.resteAPayer > 0) s += '<div style="font-size:11px;font-weight:900;color:#dc3545">Solde : ' + fmtM(r.resteAPayer) + '</div>';
+            if (r.resteAPayer > 0 && !r.prixADefinir) s += '<div style="font-size:11px;font-weight:900;color:#dc3545">Solde : ' + fmtM(r.resteAPayer) + '</div>';
             if (r.type_rendezvous) s += '<div style="font-size:11px">Type : '     + r.type_rendezvous + '</div>';
             s += '</div>';
         } else {
             s += DIV;
-            s += _row('Total dû',     fmtM(r.totalDu));
+            s += _row('Total dû',     fmtTotal(r));
             s += _row('Avance payée', '<span style="color:#198754">' + fmtM(r.avancePaye) + '</span>');
-            s += _row('Reste à payer','<span style="color:' + (r.resteAPayer > 0 ? '#dc3545' : '#198754') + ';font-weight:900">' + fmtM(r.resteAPayer) + '</span>', ';font-weight:700');
+            s += _row('Reste à payer','<span style="color:' + (r.prixADefinir || r.resteAPayer > 0 ? '#dc3545' : '#198754') + ';font-weight:900">' + fmtReste(r) + '</span>', ';font-weight:700');
             s += '<div style="border:1.2px solid #2d2d2d;padding:10px 6px;text-align:center;margin:8px 0;background:#f5f5f5">';
             s += '<div style="font-size:10px;font-weight:900;text-transform:uppercase;color:#5f5f5f;letter-spacing:.5px;margin-bottom:3px">' + (r.typeTicket === 'COMMANDE' ? 'AVANCE REÇUE' : 'MONTANT ENCAISSÉ') + '</div>';
             s += '<div style="font-size:20px;font-weight:900;color:#111;margin-top:3px">' + fmtM(r.montant) + '</div>';
@@ -1218,39 +1181,70 @@
         }
     }
 
-    function openClientWhatsApp(phone, text) {
-        if (!phone) return false;
-        var encoded = encodeURIComponent(text || '');
-        var mobileDeepLink = 'whatsapp://send?phone=' + phone + '&text=' + encoded;
-        var webLink = 'https://wa.me/' + phone + '?text=' + encoded;
-
-        // Android/iOS préfèrent l'application WhatsApp. Desktop garde WhatsApp Web.
-        if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')) {
-            window.location.href = mobileDeepLink;
-            setTimeout(function () { window.open(webLink, '_blank'); }, 900);
-        } else {
-            window.open(webLink, '_blank');
-        }
-        return true;
-    }
-
     // ── WhatsApp Business API configurée côté serveur ?
     var _waApiConfigured = @json(!empty(config('services.whatsapp.token')) && !empty(config('services.whatsapp.phone_number_id')));
     var _waCsrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-    // ── Envoi WhatsApp universel — 4 niveaux de priorité :
-    //    1. API Meta (100% automatique, serveur envoie l’image)
-    //    2. Web Share API (mobile HTTPS — partage natif)
-    //    3. Presse-papiers + WhatsApp Web (HTTPS bureau)
-    //    4. Deeplink whatsapp:// + téléchargement image (HTTP mobile/bureau)
+    // ── Transforme l'image du ticket en vrai PDF d'une page (80 mm de large), sans bibliothèque.
+    async function pdfDepuisImage(imgDataUrl, nom) {
+        var img = new Image();
+        await new Promise(function (ok, ko) { img.onload = ok; img.onerror = ko; img.src = imgDataUrl; });
+        var canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(img, 0, 0);
+        var jpeg = atob(canvas.toDataURL('image/jpeg', 0.92).split(',')[1]);
+
+        var l = 226.77, h = +(l * canvas.height / canvas.width).toFixed(2);
+        var dessin = 'q ' + l + ' 0 0 ' + h + ' 0 0 cm /Im0 Do Q';
+        var objets = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + l + ' ' + h + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>',
+            '<< /Type /XObject /Subtype /Image /Width ' + canvas.width + ' /Height ' + canvas.height
+                + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n' + jpeg + '\nendstream',
+            '<< /Length ' + dessin.length + ' >>\nstream\n' + dessin + '\nendstream'
+        ];
+        var pdf = '%PDF-1.4\n', positions = [];
+        objets.forEach(function (o, i) { positions.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+        var xref = pdf.length;
+        pdf += 'xref\n0 6\n0000000000 65535 f \n'
+             + positions.map(function (p) { return String(p).padStart(10, '0') + ' 00000 n \n'; }).join('')
+             + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+
+        var octets = new Uint8Array(pdf.length);
+        for (var i = 0; i < pdf.length; i++) octets[i] = pdf.charCodeAt(i);
+        return new File([octets], nom, { type: 'application/pdf' });
+    }
+
+    function enDataUrl(fichier) {
+        return new Promise(function (ok, ko) {
+            var lecteur = new FileReader();
+            lecteur.onload = function () { ok(lecteur.result); };
+            lecteur.onerror = ko;
+            lecteur.readAsDataURL(fichier);
+        });
+    }
+
+    function telecharger(fichier) {
+        var url = URL.createObjectURL(fichier), a = document.createElement('a');
+        a.href = url; a.download = fichier.name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    }
+
+    // ── Envoi du reçu sur WhatsApp : PDF d'abord, image si WhatsApp bloque le PDF.
+    //    1. API Meta configurée : envoi automatique par le serveur (PDF → image → texte)
+    //    2. Téléphone : partage natif du fichier
+    //    3. Ordinateur : fichier téléchargé + conversation ouverte
     window.receiptSendWhatsApp = async function (opts) {
-        var phone    = cleanPhone(opts.contact || '');
-        var fname    = 'recu-' + (opts.reference || 'ticket') + '.png';
-        var waText   = opts.waText || '';
-        var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+        var phone  = cleanPhone(opts.contact || '');
+        var ref    = String(opts.reference || 'ticket').replace(/[^A-Za-z0-9-]/g, '');
+        var waText = opts.waText || ('Bonjour, voici votre reçu ' + (opts.atelierNom || 'ATELIKO') + '.');
+        var imgFile = opts.imgFile, pdfFile = null;
 
         if (!phone) {
-            Swal.fire({
+            await Swal.fire({
                 icon: 'warning',
                 title: 'Contact manquant',
                 html : 'Ajoutez le numéro WhatsApp du client dans sa fiche,<br>puis réessayez.',
@@ -1259,123 +1253,96 @@
             return;
         }
 
-        // ══════════════════════════════════════════════════════════════════
-        // ── Niveau 1 : API WhatsApp Business (Meta) — 100% automatique
-        //    Configurez WHATSAPP_API_TOKEN et WHATSAPP_PHONE_NUMBER_ID dans .env
-        // ══════════════════════════════════════════════════════════════════
+        if (opts.imgDataUrl) {
+            try { pdfFile = await pdfDepuisImage(opts.imgDataUrl, 'recu-' + ref + '.pdf'); }
+            catch (e) { console.warn('[ATELIKO] PDF:', e); }
+        }
+
         if (_waApiConfigured) {
-            Swal.fire({
-                title: '⏳ Envoi en cours…',
-                html : 'Envoi automatique via WhatsApp Business API.',
-                allowOutsideClick: false,
-                didOpen: function () { Swal.showLoading(); }
-            });
+            Swal.fire({ title: '⏳ Envoi en cours…', allowOutsideClick: false, showConfirmButton: false, didOpen: function () { Swal.showLoading(); } });
             try {
                 var resp = await fetch('/whatsapp/send-receipt', {
                     method : 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': _waCsrf, 'Accept': 'application/json' },
-                    body: JSON.stringify({ phone: opts.contact, image: opts.imgDataUrl || '', text: waText }),
+                    body: JSON.stringify({
+                        phone: opts.contact, text: waText, reference: ref,
+                        pdf: pdfFile ? await enDataUrl(pdfFile) : '', image: opts.imgDataUrl || ''
+                    }),
                 });
                 var result = resp.ok ? await resp.json() : { success: false, error: 'http_' + resp.status };
-                if (result.success) {
-                    await Swal.fire({
-                        icon : 'success',
-                        title: '✅ Reçu envoyé !',
-                        html : 'Le reçu a été envoyé automatiquement sur WhatsApp'
-                             + (result.method === 'image' ? ' <b>avec l\'image</b>.' : ' (message texte).'),
-                        timer: 4000, showConfirmButton: false
-                    });
+                if (result.success && result.method !== 'text') {
+                    await Swal.fire({ icon: 'success', title: '✅ Reçu envoyé !', timer: 3000, showConfirmButton: false });
                     return;
                 }
-                console.warn('[WhatsApp API]', result.error || 'envoi échoué');
+                console.warn('[WhatsApp API]', result.error || 'reçu envoyé en texte seulement');
             } catch (e) {
                 console.warn('[WhatsApp API]', e);
             }
-            Swal.close();
         }
 
-        // ══════════════════════════════════════════════════════════════════
-        // ── Niveau 2 : Web Share API (mobile HTTPS — partage avec image)
-        // ══════════════════════════════════════════════════════════════════
-        if (opts.imgFile && navigator.canShare && navigator.canShare({ files: [opts.imgFile] })) {
-            try {
-                await navigator.share({ files: [opts.imgFile], text: waText, title: 'Reçu ' + (opts.atelierNom || '') });
+        if (!pdfFile && !imgFile) {
+            window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(waText), '_blank');
+            return;
+        }
+
+        var tactile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints || 0) > 1;
+        function partageable(f) { return !!(f && tactile && navigator.canShare && navigator.canShare({ files: [f] })); }
+
+        // Le partage et l'ouverture de WhatsApp exigent un appui de l'utilisateur : d'où ces deux gros boutons.
+        async function envoyer(fichier, estPdf) {
+            var info = document.getElementById('waInfo');
+            function dire(html) { if (info) { info.innerHTML = html; info.style.display = 'block'; } }
+
+            if (partageable(fichier)) {
+                try {
+                    await navigator.share({ files: [fichier] });
+                    Swal.close();
+                } catch (e) {
+                    if (e && e.name === 'AbortError') return;
+                    dire(estPdf ? '⚠️ PDF bloqué. Touchez <b>🖼️ Image</b>.' : '⚠️ Partage impossible sur ce téléphone.');
+                }
                 return;
-            } catch (e) {
-                if (e && e.name === 'AbortError') return;
+            }
+            if (tactile && estPdf && partageable(imgFile)) {
+                dire('⚠️ Ce téléphone bloque le PDF. Touchez <b>🖼️ Image</b>.');
+                return;
+            }
+
+            var copie = null;
+            if (!estPdf && navigator.clipboard && window.ClipboardItem) {
+                try { copie = navigator.clipboard.write([new ClipboardItem({ 'image/png': fichier })]); } catch (_) {}
+            }
+            window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(waText), '_blank');
+            var copiee = false;
+            if (copie) { try { await copie; copiee = true; } catch (_) {} }
+            if (copiee) {
+                dire('✅ Image copiée. Dans WhatsApp, faites <b>Ctrl + V</b>.');
+            } else {
+                telecharger(fichier);
+                dire('📥 Reçu téléchargé. Dans WhatsApp, touchez <b>📎</b> puis choisissez <b>' + fichier.name + '</b>.'
+                    + (estPdf ? '<br>Si le PDF est bloqué, touchez <b>🖼️ Image</b>.' : ''));
             }
         }
 
-        // ══════════════════════════════════════════════════════════════════
-        // ── Niveau 3 : Presse-papiers (HTTPS bureau — image copiée)
-        // ══════════════════════════════════════════════════════════════════
-        var copied = false;
-        if (opts.imgFile && navigator.clipboard && window.ClipboardItem) {
-            try {
-                var cbBlob = new Blob([await opts.imgFile.arrayBuffer()], { type: 'image/png' });
-                await navigator.clipboard.write([new ClipboardItem({ 'image/png': cbBlob })]);
-                copied = true;
-            } catch (_) {}
-        }
-
-        // ══════════════════════════════════════════════════════════════════
-        // ── Niveau 4 : Deeplink + téléchargement (HTTP mobile et bureau)
-        //    whatsapp:// fonctionne sur mobile même sans HTTPS
-        // ══════════════════════════════════════════════════════════════════
-        var encoded    = encodeURIComponent(waText);
-        var deepLink   = 'whatsapp://send?phone=' + phone + '&text=' + encoded;
-        var webLink    = 'https://wa.me/' + phone + '?text=' + encoded;
-        var downloaded = false;
-
-        // Télécharger l’image automatiquement si pas dans le presse-papiers
-        if (!copied && opts.imgDataUrl) {
-            try {
-                var dlA = document.createElement('a');
-                dlA.href = opts.imgDataUrl;
-                dlA.download = fname;
-                document.body.appendChild(dlA);
-                dlA.click();
-                document.body.removeChild(dlA);
-                downloaded = true;
-            } catch (_) {}
-        }
-
-        // Ouvrir WhatsApp — deeplink sur mobile, WhatsApp Web sur bureau
-        if (isMobile) {
-            window.location.href = deepLink;
-            // Fallback WhatsApp Web si l’app n’est pas installée
-            setTimeout(function () {
-                window.open(webLink, '_blank');
-            }, 1500);
-        } else {
-            window.open(webLink, '_blank');
-        }
-
-        // Message d’instruction selon le contexte
-        if (copied) {
-            Swal.fire({
-                icon : 'success',
-                title: '📋 Image copiée',
-                html : 'WhatsApp est ouvert avec le message pré-rempli.<br>'
-                     + 'Collez l\'image avec <b>Ctrl+V</b> (ou maintenez appuyé sur mobile).',
-                timer: 7000, showConfirmButton: false
-            });
-        } else if (downloaded) {
-            Swal.fire({
-                icon : 'info',
-                title: '📥 Reçu téléchargé',
-                html : 'WhatsApp est ouvert avec le message pré-rempli.<br>'
-                     + 'Cliquez sur <b>📎 Joindre</b> pour envoyer l\'image du reçu.',
-                timer: 7000, showConfirmButton: false
-            });
-        } else {
-            Swal.fire({
-                icon : 'success',
-                title: '✅ WhatsApp ouvert',
-                html : 'La conversation est ouverte avec le message complet pré-rempli.',
-                timer: 4000, showConfirmButton: false
-            });
-        }
+        var gros = 'flex:1;border:0;border-radius:14px;padding:16px 8px;color:#fff;font-weight:700;font-size:17px;line-height:1.3;';
+        await Swal.fire({
+            title: WA_SVG.replace('width="18" height="18"', 'width="34" height="34" style="color:#25D366"') + ' Envoyer le reçu',
+            html : '<div style="font-size:17px;margin-bottom:12px"><b>📞 +' + phone + '</b></div>'
+                 + (opts.imgDataUrl ? '<img src="' + opts.imgDataUrl + '" alt="Reçu" style="max-height:34vh;max-width:100%;border:1px solid #ddd;border-radius:8px;margin-bottom:12px">' : '')
+                 + '<div style="display:flex;gap:10px">'
+                 + (pdfFile ? '<button type="button" id="waPdf" style="' + gros + 'background:#25D366"><span style="font-size:32px;display:block">📄</span>PDF</button>' : '')
+                 + (imgFile ? '<button type="button" id="waImage" style="' + gros + 'background:#0d6efd"><span style="font-size:32px;display:block">🖼️</span>Image</button>' : '')
+                 + '</div><div id="waInfo" style="display:none;margin-top:12px;background:#fff3cd;color:#664d03;border-radius:10px;padding:10px;font-size:15px"></div>',
+            showConfirmButton: false,
+            showCancelButton: true,
+            cancelButtonText: '✖ Fermer',
+            allowOutsideClick: false,
+            width: 420,
+            didOpen: function () {
+                document.getElementById('waPdf')?.addEventListener('click', function () { envoyer(pdfFile, true); });
+                document.getElementById('waImage')?.addEventListener('click', function () { envoyer(imgFile, false); });
+            }
+        });
     };
 
     window.showReceiptPopup = async function (receipt) {
@@ -1429,7 +1396,7 @@
                      + '📥 Télécharger le reçu</a>';
         }
 
-        await Swal.fire({
+        var choix = await Swal.fire({
             title: '✅ ' + (receipt.statut || 'Enregistré') + ' !',
             html: popHtml || '<p style="color:#555">Reçu généré avec succès.</p>',
             showConfirmButton: !!(phone || imgFile),
@@ -1438,17 +1405,17 @@
             showCancelButton: true,
             cancelButtonText: 'Fermer',
             width: 380,
-            preConfirm: async function () {
-                await window.receiptSendWhatsApp({
-                    imgFile    : imgFile,
-                    imgDataUrl : imgDataUrl,
-                    waText     : waText,
-                    contact    : receipt.contact,
-                    reference  : receipt.reference,
-                    atelierNom : receipt.atelierNom,
-                });
-            }
         });
+        if (choix.isConfirmed) {
+            await window.receiptSendWhatsApp({
+                imgFile    : imgFile,
+                imgDataUrl : imgDataUrl,
+                waText     : waText,
+                contact    : receipt.contact,
+                reference  : receipt.reference,
+                atelierNom : receipt.atelierNom,
+            });
+        }
     };
 
 })();

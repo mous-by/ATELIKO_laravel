@@ -104,7 +104,7 @@ class DashboardWebController extends Controller
                 'prochainesEcheances' => $prochainesEcheances,
                 'revenusMensuels' => Paiement::where('tailleur_id', $user->id)
                                         ->where('type_paiement', 'TAILLEUR')
-                                        ->whereMonth('created_at', now()->month)
+                                        ->whereYear('created_at', now()->year)->whereMonth('created_at', now()->month)
                                         ->sum('montant'),
                 'affectationsEnAttente' => $affectations->where('statut', 'EN_ATTENTE')->count(),
                 'affectationsTermineesSemaine' => $affectations->where('statut', 'TERMINE')
@@ -146,7 +146,6 @@ class DashboardWebController extends Controller
                     'nomTailleur' => $tailleur->prenom . ' ' . $tailleur->nom,
                     'affectationsTerminees' => $terminees,
                     'affectationsEnRetard' => $enRetard,
-                    'satisfactionMoyenne' => $terminees > 0 ? rand(80, 100) : 0 // Simulation since satisfaction doesn't exist
                 ];
             })->sortByDesc('affectationsTerminees')->take(5)->values();
 
@@ -181,7 +180,7 @@ class DashboardWebController extends Controller
                 'nbAffectationsTerminees' => Affectation::where('atelier_id', $atelierId)->where('statut', 'TERMINE')->count(),
                 'totalEncaisse' => $totalEncaisse,
                 'totalDecaisse' => $totalDecaisse,
-                'chiffreAffairesMensuel' => Paiement::where('atelier_id', $atelierId)->where('type_paiement', 'CLIENT')->whereMonth('created_at', now()->month)->sum('montant'),
+                'chiffreAffairesMensuel' => Paiement::where('atelier_id', $atelierId)->where('type_paiement', 'CLIENT')->whereYear('created_at', now()->year)->whereMonth('created_at', now()->month)->sum('montant'),
                 'solde' => $totalEncaisse - $totalDecaisse,
                 'resteAEncaisser' => max(0, $totalDuClients - $totalEncaisse),
                 'rdvsAujourdhui' => $rdvsAujourdhuiCount,

@@ -15,7 +15,7 @@ class AffectationController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $atelierId = $request->query('atelierId', $user->atelier_id);
+        $atelierId = $this->atelierAutorise($user, $request->query('atelierId'));
         $role = $user->role;
 
         $query = Affectation::with(['client', 'mesure', 'tailleur', 'createur'])
@@ -52,13 +52,18 @@ class AffectationController extends Controller
         ]);
 
         $user = $request->user();
+        $atelierId = $this->atelierAutorise($user, $request->atelierId);
+
+        // Client, mesure et tailleur doivent tous appartenir au même atelier.
+        $mesure = Mesure::where('atelier_id', $atelierId)->where('client_id', $request->clientId)->findOrFail($request->mesureId);
+        $tailleur = Utilisateur::where('atelier_id', $atelierId)->where('role', 'TAILLEUR')->findOrFail($request->tailleurId);
 
         $affectation = Affectation::create([
             'id' => Str::uuid(),
-            'client_id' => $request->clientId,
-            'mesure_id' => $request->mesureId,
-            'tailleur_id' => $request->tailleurId,
-            'atelier_id' => $request->atelierId ?? $user->atelier_id,
+            'client_id' => $mesure->client_id,
+            'mesure_id' => $mesure->id,
+            'tailleur_id' => $tailleur->id,
+            'atelier_id' => $atelierId,
             'createur_id' => $user->id,
             'prix_tailleur' => $request->prixTailleur,
             'date_echeance' => $request->dateEcheance,
@@ -66,7 +71,7 @@ class AffectationController extends Controller
         ]);
 
         // Marquer la mesure comme affectée
-        Mesure::where('id', $request->mesureId)->update(['affecte' => true]);
+        $mesure->update(['affecte' => true]);
 
         return response()->json([
             'data' => $this->format($affectation->load(['client', 'mesure', 'tailleur'])),
@@ -118,7 +123,8 @@ class AffectationController extends Controller
 
     public function formulaireData(Request $request)
     {
-        $atelierId = $request->query('atelierId', $request->user()->atelier_id);
+        abort_if($request->user()->isTailleur(), 403);
+        $atelierId = $this->atelierAutorise($request->user(), $request->query('atelierId'));
 
         $tailleurs = Utilisateur::where('atelier_id', $atelierId)
             ->where('role', 'TAILLEUR')

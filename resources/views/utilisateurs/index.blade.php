@@ -45,7 +45,7 @@
                             @php $roleColors = ['SUPERADMIN'=>'danger','PROPRIETAIRE'=>'primary','SECRETAIRE'=>'info','TAILLEUR'=>'success']; @endphp
                             <span class="badge bg-{{ $roleColors[$u->role] ?? 'secondary' }}">{{ $u->role }}</span>
                         </td>
-                        <td><small>{{ $u->email }}</small></td>
+                        <td><small>{{ str_ends_with($u->email, '@ateliko.local') ? '—' : $u->email }}</small></td>
                         <td><small>{{ $u->telephone ?? '—' }}</small></td>
                         <td>
                             @if($u->actif)
@@ -61,7 +61,7 @@
                                     data-id="{{ $u->id }}"
                                     data-prenom="{{ $u->prenom }}"
                                     data-nom="{{ $u->nom }}"
-                                    data-email="{{ $u->email }}"
+                                    data-email="{{ str_ends_with($u->email, '@ateliko.local') ? '' : $u->email }}"
                                     data-telephone="{{ $u->telephone }}"
                                     data-role="{{ $u->role }}"
                                     data-atelier-id="{{ $u->atelier_id }}">
@@ -107,7 +107,11 @@
             </div>
             <form action="{{ route('utilisateurs.store') }}" method="POST">
                 @csrf
+                <input type="hidden" name="_creation" value="1">
                 <div class="modal-body">
+                    @if($errors->any() && old('_creation'))
+                    <div class="alert alert-danger">@foreach($errors->all() as $error)<div><i class="bx bx-error-circle me-1"></i>{{ $error }}</div>@endforeach</div>
+                    @endif
                     <div class="row g-3">
                         <div class="col-6">
                             <label class="form-label fw-medium">Prénom *</label>
@@ -118,12 +122,12 @@
                             <input type="text" name="nom" class="form-control" value="{{ old('nom') }}" required>
                         </div>
                         <div class="col-12">
-                            <label class="form-label fw-medium">Email *</label>
-                            <input type="email" name="email" class="form-control" value="{{ old('email') }}" required>
+                            <label class="form-label fw-medium">Email <small class="text-muted">(facultatif)</small></label>
+                            <input type="email" name="email" class="form-control" value="{{ old('email') }}">
                         </div>
                         <div class="col-12">
-                            <label class="form-label fw-medium">Téléphone</label>
-                            <input type="text" name="telephone" class="form-control" value="{{ old('telephone') }}" placeholder="77XXXXXXX">
+                            <label class="form-label fw-medium"><i class="bx bx-phone"></i> Téléphone * <small class="text-muted">(sert à se connecter)</small></label>
+                            <input type="tel" inputmode="tel" name="telephone" class="form-control" value="{{ old('telephone') }}" placeholder="Ex : 70 00 00 00" required>
                         </div>
                         @if(Auth::user()->isSuperAdmin())
                         <div class="col-12">
@@ -184,12 +188,12 @@
                             <input type="text" name="nom" id="edit_nom" class="form-control" required>
                         </div>
                         <div class="col-12">
-                            <label class="form-label fw-medium">Email *</label>
-                            <input type="email" name="email" id="edit_email" class="form-control" required>
+                            <label class="form-label fw-medium">Email <small class="text-muted">(facultatif)</small></label>
+                            <input type="email" name="email" id="edit_email" class="form-control">
                         </div>
                         <div class="col-12">
-                            <label class="form-label fw-medium">Téléphone</label>
-                            <input type="text" name="telephone" id="edit_telephone" class="form-control">
+                            <label class="form-label fw-medium"><i class="bx bx-phone"></i> Téléphone * <small class="text-muted">(sert à se connecter)</small></label>
+                            <input type="tel" inputmode="tel" name="telephone" id="edit_telephone" class="form-control" required>
                         </div>
                         @if(Auth::user()->isSuperAdmin())
                         <div class="col-12">
@@ -233,7 +237,7 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    @if($errors->any())
+    @if($errors->any() && old('_creation'))
     var elNew = document.getElementById('modalNouvelUtilisateur');
     if (elNew) new bootstrap.Modal(elNew).show();
     @endif
@@ -248,7 +252,11 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('edit_email').value     = btn.dataset.email     || '';
             document.getElementById('edit_telephone').value = btn.dataset.telephone || '';
             var roleEl = document.getElementById('edit_role');
-            if (roleEl) roleEl.value = btn.dataset.role || '';
+            if (roleEl) {
+                roleEl.value = btn.dataset.role || '';
+                // Rôle non modifiable (propriétaire, SuperAdmin) : le champ est désactivé et n'est pas envoyé.
+                roleEl.disabled = roleEl.value !== btn.dataset.role;
+            }
             var atelierEl = document.getElementById('edit_atelier_id');
             if (atelierEl) atelierEl.value = btn.dataset.atelierId || '';
             document.getElementById('formEditUtilisateur').action = '/utilisateurs/' + btn.dataset.id;

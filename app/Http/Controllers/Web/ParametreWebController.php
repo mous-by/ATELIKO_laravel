@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Atelier;
 use App\Models\AbonnementAtelier;
 use App\Models\AbonnementPlan;
+use App\Models\CanalDepot;
 use App\Models\Permission;
 use App\Models\Utilisateur;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class ParametreWebController extends Controller
 {
@@ -36,13 +39,12 @@ class ParametreWebController extends Controller
             ->orderByDesc('created_at')->get();
 
         $permissions = Permission::orderBy('code')->get();
-        $roles = $user->isSuperAdmin()
-            ? ['PROPRIETAIRE', 'SECRETAIRE', 'TAILLEUR']
-            : ['SECRETAIRE', 'TAILLEUR'];
+        $roles = $this->rolesDisponiblesPour($user);
+        $canauxDepot = $section === 'abonnement-tarifs' ? CanalDepot::orderBy('id')->get() : collect();
         $subscriptionPlans = $user->isSuperAdmin() ? AbonnementPlan::orderBy('id')->get() : collect();
 
         return view('parametres.index', compact(
-            'section', 'ateliers', 'utilisateurs', 'permissions', 'roles', 'user', 'subscriptionPlans'
+            'section', 'ateliers', 'utilisateurs', 'permissions', 'roles', 'user', 'subscriptionPlans', 'canauxDepot'
         ));
     }
 
@@ -150,6 +152,57 @@ class ParametreWebController extends Controller
         $data['actif'] = $request->boolean('actif');
         $plan->update($data);
         return back()->with('success', 'Tarif '.$plan->code.' mis à jour');
+    }
+
+    /** Numéros, codes marchands et codes QR sur lesquels les ateliers paient leur abonnement. */
+    public function updateCanaux(Request $request)
+    {
+        abort_unless(Auth::user()->isSuperAdmin(), 403);
+        $request->validate([
+            'canaux'          => 'required|array',
+            'canaux.*.type'   => 'required|in:' . implode(',', array_keys(CanalDepot::TYPES)),
+            'canaux.*.valeur' => ['nullable', 'string', 'max:40', 'regex:/^[0-9A-Za-z+ .-]+$/'],
+            'canaux.*.actif'  => 'boolean',
+            'qr.*'            => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'retirer_qr'      => 'nullable|array',
+        ], [
+            'canaux.*.valeur.regex' => 'Un numéro ou un code marchand ne contient que des chiffres et des lettres.',
+            'qr.*'                  => 'Le code QR doit être une image PNG, JPG ou WebP de 2 Mo au plus.',
+        ]);
+
+        $canaux = CanalDepot::whereIn('canal', array_keys($request->canaux))->get();
+        $retirer = $request->input('retirer_qr', []);
+
+        // Tout vérifier avant de rien enregistrer.
+        foreach ($canaux as $canal) {
+            $aQr = $request->hasFile("qr.$canal->canal") || ($canal->qr && !in_array($canal->canal, $retirer, true));
+            if ($request->boolean("canaux.$canal->canal.actif") && blank($request->input("canaux.$canal->canal.valeur")) && !$aQr) {
+                throw ValidationException::withMessages(["canaux.$canal->canal.valeur" => "$canal->libelle : indiquez un numéro ou un code QR, ou désactivez ce canal."]);
+            }
+        }
+
+        foreach ($canaux as $canal) {
+            $c = $canal->canal;
+            $type = $request->input("canaux.$c.type");
+            $valeur = trim((string) $request->input("canaux.$c.valeur"));
+            $ancienQr = $canal->qr;
+            $canal->fill([
+                'type'   => $type,
+                'valeur' => ($type === 'numero' ? preg_replace('/[^0-9+]/', '', $valeur) : $valeur) ?: null,
+                'actif'  => $request->boolean("canaux.$c.actif"),
+            ]);
+            if ($request->hasFile("qr.$c")) {
+                $canal->qr = $request->file("qr.$c")->store('qr_depot', 'public');
+            } elseif (in_array($c, $retirer, true)) {
+                $canal->qr = null;
+            }
+            $canal->save();
+            if ($ancienQr && $ancienQr !== $canal->qr) {
+                Storage::disk('public')->delete($ancienQr);
+            }
+        }
+
+        return back()->with('success', 'Numéros de paiement enregistrés');
     }
 
     public function destroyPlan(AbonnementPlan $plan)

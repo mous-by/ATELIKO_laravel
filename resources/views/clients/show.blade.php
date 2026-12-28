@@ -71,12 +71,15 @@
                 </div>
                 @endif
 
+                @if($client->prixADefinir())
+                <div class="alert alert-warning py-2 mb-2"><i class="bx bx-purchase-tag me-1"></i>Prix à définir sur un habit : le reste à payer n'est pas encore connu.</div>
+                @endif
                 @if($montantRestant > 0)
                 <!-- Ajouter paiement -->
                 <button class="btn btn-success w-100 btn-sm" data-bs-toggle="modal" data-bs-target="#modalPaiement">
                     <i class="bx bx-plus-circle me-1"></i>Enregistrer un paiement
                 </button>
-                @else
+                @elseif(!$client->prixADefinir())
                 <span class="badge bg-success w-100 py-2">Soldé ✓</span>
                 @endif
 

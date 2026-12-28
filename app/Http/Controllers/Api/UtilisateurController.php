@@ -26,6 +26,8 @@ class UtilisateurController extends Controller
 
     public function store(Request $request)
     {
+        $user = $request->user();
+        $this->exigerGestionUtilisateurs($user);
         $request->validate([
             'prenom' => 'required|string|min:2|max:50',
             'nom' => 'required|string|min:2|max:50',
@@ -33,15 +35,15 @@ class UtilisateurController extends Controller
             'telephone' => 'required|string|max:30|unique:utilisateurs,telephone',
             'mot_de_passe' => 'nullable|min:4',
             'motdepasse' => 'nullable|min:4',
-            'role' => 'required|in:SUPERADMIN,PROPRIETAIRE,SECRETAIRE,TAILLEUR',
+            'role' => 'required|in:' . implode(',', $this->rolesDisponiblesPour($user)),
+            'atelier_id' => 'nullable|uuid|exists:ateliers,id',
         ]);
 
-        $user = $request->user();
         $password = $request->input('mot_de_passe', $request->input('motdepasse'));
         if (!$password) {
             return response()->json(['message' => 'Le mot de passe est obligatoire.'], 422);
         }
-        $email = $request->email ?: $this->generatedEmail($request->telephone);
+        $email = $request->email ?: Utilisateur::emailGenere($request->telephone);
 
         $utilisateur = Utilisateur::create([
             'id' => Str::uuid(),
@@ -52,8 +54,9 @@ class UtilisateurController extends Controller
             'mot_de_passe' => Hash::make($password),
             'role' => $request->role,
             'actif' => true,
-            'atelier_id' => $request->atelier_id ?? $user->atelier_id,
+            'atelier_id' => $user->isSuperAdmin() ? ($request->atelier_id ?? $user->atelier_id) : $user->atelier_id,
         ]);
+        $utilisateur->assignerPermissionsParDefaut();
 
         return response()->json($this->formatUser($utilisateur->load(['atelier', 'permissions'])), 201);
     }
@@ -61,18 +64,33 @@ class UtilisateurController extends Controller
     public function show(Request $request, $id)
     {
         $utilisateur = Utilisateur::with(['atelier', 'permissions'])->findOrFail($id);
+        $this->atelierAutorise($request->user(), $utilisateur->atelier_id);
+
         return response()->json($this->formatUser($utilisateur));
     }
 
     public function update(Request $request, $id)
     {
-        $utilisateur = Utilisateur::findOrFail($id);
+        $user = $request->user();
+        $utilisateur = $this->soiMemeOuGerable($user, $id);
+        $roleModifiable = $utilisateur->id !== $user->id && !$utilisateur->isSuperAdmin();
 
         $request->validate([
+            'prenom' => 'sometimes|required|string|max:50',
+            'nom' => 'sometimes|required|string|max:50',
+            'role' => $roleModifiable ? 'sometimes|required|in:' . implode(',', $this->rolesDisponiblesPour($user)) : 'nullable',
+            'atelier_id' => 'nullable|uuid|exists:ateliers,id',
             'telephone' => 'nullable|string|max:30|unique:utilisateurs,telephone,' . $id,
         ]);
 
-        $utilisateur->update($request->only(['prenom', 'nom', 'telephone', 'role', 'atelier_id']));
+        $champs = ['prenom', 'nom', 'telephone'];
+        if ($roleModifiable) {
+            $champs[] = 'role';
+            if ($user->isSuperAdmin()) {
+                $champs[] = 'atelier_id';
+            }
+        }
+        $utilisateur->update($request->only($champs));
 
         if ($request->has('email') && $request->email !== $utilisateur->email) {
             $request->validate(['email' => 'email|unique:utilisateurs,email,' . $id]);
@@ -83,23 +101,25 @@ class UtilisateurController extends Controller
         return response()->json($this->formatUser($utilisateur->fresh()->load(['atelier', 'permissions'])));
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $utilisateur = Utilisateur::findOrFail($id);
+        abort_if($request->user()->id === $id, 422, 'Action impossible sur votre propre compte');
+        $utilisateur = $this->utilisateurGerable($request->user(), $id);
         $utilisateur->delete();
         return response()->json(['message' => 'Utilisateur supprimé avec succès']);
     }
 
-    public function activate($id)
+    public function activate(Request $request, $id)
     {
-        $utilisateur = Utilisateur::findOrFail($id);
+        $utilisateur = $this->utilisateurGerable($request->user(), $id);
         $utilisateur->update(['actif' => true]);
         return response()->json($this->formatUser($utilisateur->load(['atelier', 'permissions'])));
     }
 
-    public function deactivate($id)
+    public function deactivate(Request $request, $id)
     {
-        $utilisateur = Utilisateur::findOrFail($id);
+        abort_if($request->user()->id === $id, 422, 'Action impossible sur votre propre compte');
+        $utilisateur = $this->utilisateurGerable($request->user(), $id);
         $utilisateur->update(['actif' => false]);
         return response()->json($this->formatUser($utilisateur->load(['atelier', 'permissions'])));
     }
@@ -107,7 +127,7 @@ class UtilisateurController extends Controller
     public function uploadPhoto(Request $request, $id)
     {
         $request->validate(['photo' => 'required|image|max:10240']);
-        $utilisateur = Utilisateur::findOrFail($id);
+        $utilisateur = $this->soiMemeOuGerable($request->user(), $id);
 
         $path = $request->file('photo')->store('user_photo', 'public');
         $utilisateur->update(['photo_path' => $path]);
@@ -115,9 +135,9 @@ class UtilisateurController extends Controller
         return response()->json(['message' => 'Photo mise à jour', 'photoPath' => $path]);
     }
 
-    public function deletePhoto($id)
+    public function deletePhoto(Request $request, $id)
     {
-        $utilisateur = Utilisateur::findOrFail($id);
+        $utilisateur = $this->soiMemeOuGerable($request->user(), $id);
         if ($utilisateur->photo_path) {
             Storage::disk('public')->delete($utilisateur->photo_path);
             $utilisateur->update(['photo_path' => null]);
@@ -133,7 +153,7 @@ class UtilisateurController extends Controller
             'confirmPassword' => 'required|same:newPassword',
         ]);
 
-        $utilisateur = Utilisateur::findOrFail($id);
+        $utilisateur = $this->soiMemeOuGerable($request->user(), $id);
 
         if (!Hash::check($request->currentPassword, $utilisateur->mot_de_passe)) {
             return response()->json(['message' => 'Mot de passe actuel incorrect'], 400);
@@ -143,9 +163,10 @@ class UtilisateurController extends Controller
         return response()->json(['message' => 'Mot de passe modifié avec succès']);
     }
 
-    public function profile($id)
+    public function profile(Request $request, $id)
     {
         $utilisateur = Utilisateur::with('atelier')->findOrFail($id);
+        $this->atelierAutorise($request->user(), $utilisateur->atelier_id);
         return response()->json([
             'id' => $utilisateur->id,
             'nom' => $utilisateur->nom,
@@ -161,9 +182,9 @@ class UtilisateurController extends Controller
         ]);
     }
 
-    public function permissions($id)
+    public function permissions(Request $request, $id)
     {
-        $utilisateur = Utilisateur::with('permissions')->findOrFail($id);
+        $utilisateur = $this->soiMemeOuGerable($request->user(), $id)->load('permissions');
         return response()->json($utilisateur->permissions->map(fn($p) => [
             'id' => $p->id,
             'code' => $p->code,
@@ -173,7 +194,7 @@ class UtilisateurController extends Controller
 
     public function syncPermissions(Request $request, $id)
     {
-        $utilisateur = Utilisateur::findOrFail($id);
+        $utilisateur = $this->utilisateurGerable($request->user(), $id);
         $permissionIds = Permission::whereIn('code', $request->permissions ?? [])->pluck('id');
         $utilisateur->permissions()->sync($permissionIds);
         return response()->json(['message' => 'Permissions mises à jour']);
@@ -196,12 +217,5 @@ class UtilisateurController extends Controller
                 ? $u->permissions->map(fn($p) => ['id' => $p->id, 'code' => $p->code, 'description' => $p->description])
                 : [],
         ];
-    }
-
-    private function generatedEmail(string $telephone): string
-    {
-        $digits = preg_replace('/\D+/', '', $telephone) ?: Str::random(8);
-
-        return 'user-' . $digits . '-' . Str::lower(Str::random(6)) . '@ateliko.local';
     }
 }

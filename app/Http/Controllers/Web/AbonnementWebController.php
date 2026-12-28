@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AbonnementAtelier;
 use App\Models\AbonnementPaiement;
 use App\Models\AbonnementPlan;
+use App\Models\CanalDepot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -40,15 +41,9 @@ class AbonnementWebController extends Controller
             ? AbonnementPaiement::where('abonnement_id', $abonnement->id)->orderByDesc('created_at')->get()
             : collect();
 
-        $moyensPaiement = [
-            'ORANGE_MONEY' => ['label' => 'Orange Money', 'numero' => '74 74 56 69'],
-            'WAVE'         => ['label' => 'Wave',         'numero' => '74 74 56 69'],
-            'MOBICASH'     => ['label' => 'MobiCash',     'numero' => '67 20 57 36'],
-        ];
-
         return view('abonnements.index', compact(
             'abonnement', 'joursRestants', 'blocked', 'expireBientot',
-            'plans', 'paiements', 'moyensPaiement', 'user'
+            'plans', 'paiements', 'user'
         ));
     }
 
@@ -59,7 +54,7 @@ class AbonnementWebController extends Controller
 
         $request->validate([
             'plan_code'     => 'required|string|exists:abonnement_plan,code',
-            'mode_paiement' => 'required|in:ORANGE_MONEY,WAVE,MOBICASH',
+            'mode_paiement' => CanalDepot::regleMode(),
             'preuve'        => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ]);
 
@@ -109,7 +104,7 @@ class AbonnementWebController extends Controller
 
         $request->validate([
             'plan_code'     => 'required|string|exists:abonnement_plan,code',
-            'mode_paiement' => 'required|in:ORANGE_MONEY,WAVE,MOBICASH',
+            'mode_paiement' => CanalDepot::regleMode(),
             'preuve'        => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ]);
 

@@ -385,7 +385,7 @@
                            class="form-control @error('telephone') is-invalid @enderror"
                            placeholder="Ex : 74 74 56 69"
                            inputmode="tel" autocomplete="tel" maxlength="30"
-                           pattern="[0-9+ .()-]{6,30}"
+                           pattern="[0-9+ .\(\)\-]{6,30}"
                            title="Saisissez uniquement des chiffres, espaces, +, tirets ou parenthèses."
                            value="{{ old('telephone') }}" required autofocus>
                 </div>
@@ -472,24 +472,9 @@
                 @endif
 
                 <p class="text-muted small mb-3">
-                    Effectuez votre paiement sur l'un des numéros ci-dessous, puis envoyez votre preuve (capture ou photo).
+                    Effectuez votre paiement sur l'un des numéros ci-dessous (touchez celui que vous utilisez), puis envoyez votre preuve (capture ou photo).
                     Votre accès sera rétabli après validation.
                 </p>
-                <div class="row g-2 mb-3">
-                    <div class="col-sm-4">
-                        <div class="border rounded p-2 text-center bg-light">
-                            <div class="fw-bold small">Orange Money / Wave</div>
-                            <div class="text-primary fw-bold">74 74 56 69</div>
-                        </div>
-                    </div>
-                    <div class="col-sm-4">
-                        <div class="border rounded p-2 text-center bg-light">
-                            <div class="fw-bold small">MobiCash</div>
-                            <div class="text-primary fw-bold">67 20 57 36</div>
-                        </div>
-                    </div>
-                </div>
-
                 <form id="paymentLoginForm" action="{{ route('abonnement.paiement.blocked') }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     <div class="row g-3">
@@ -502,14 +487,9 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-medium">Mode de paiement <span class="text-danger">*</span></label>
-                            <select name="mode_paiement" class="form-select" required>
-                                <option value="">-- Choisir --</option>
-                                <option value="ORANGE_MONEY">Orange Money</option>
-                                <option value="WAVE">Wave</option>
-                                <option value="MOBICASH">MobiCash</option>
-                            </select>
+                        <div class="col-12">
+                            <label class="form-label fw-medium">Payer avec <span class="text-danger">*</span></label>
+                            @include('partials.choix-canal-depot', ['prefixe' => 'login'])
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-medium">Référence de transaction</label>

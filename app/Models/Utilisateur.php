@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
 class Utilisateur extends Authenticatable
@@ -67,6 +68,35 @@ class Utilisateur extends Authenticatable
         }
 
         return $this->permissions->contains('code', $code);
+    }
+
+    /** Donne les permissions de départ correspondant au rôle. */
+    public function assignerPermissionsParDefaut(): void
+    {
+        $codes = match ($this->role) {
+            'TAILLEUR' => ['AFFECTATION_VOIR', 'AFFECTATION_MODIFIER', 'CLIENT_VOIR', 'MODELE_VOIR', 'RENDEZ_VOUS_VOIR'],
+            'SECRETAIRE' => [
+                'CLIENT_CREER', 'CLIENT_MODIFIER', 'CLIENT_VOIR', 'CLIENT_SUPPRIMER',
+                'AFFECTATION_CREER', 'AFFECTATION_MODIFIER', 'AFFECTATION_VOIR', 'AFFECTATION_SUPPRIMER',
+                'RENDEZ_VOUS_CREER', 'RENDEZ_VOUS_MODIFIER', 'RENDEZ_VOUS_VOIR', 'RENDEZ_VOUS_SUPPRIMER',
+                'MODELE_CREER', 'MODELE_MODIFIER', 'MODELE_VOIR',
+                'PAIEMENT_CREER', 'PAIEMENT_VOIR',
+                'RAPPORT_VOIR',
+            ],
+            default => null, // PROPRIETAIRE et SUPERADMIN : tout
+        };
+
+        $this->permissions()->sync(
+            Permission::when($codes, fn ($q) => $q->whereIn('code', $codes))->pluck('id')
+        );
+    }
+
+    /** La colonne email est obligatoire et unique : adresse interne pour les comptes sans email. */
+    public static function emailGenere(string $telephone): string
+    {
+        $digits = preg_replace('/\D+/', '', $telephone) ?: Str::random(8);
+
+        return 'user-' . $digits . '-' . Str::lower(Str::random(6)) . '@ateliko.local';
     }
 
     public function isSuperAdmin(): bool

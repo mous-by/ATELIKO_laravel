@@ -81,14 +81,15 @@ Route::middleware(['auth', 'subscription'])->group(function () {
         Route::post('/ateliers', [ParametreWebController::class, 'storeAtelier'])->name('ateliers.store');
         Route::put('/ateliers/{atelier}', [ParametreWebController::class, 'updateAtelier'])->name('ateliers.update');
         Route::delete('/ateliers/{atelier}', [ParametreWebController::class, 'destroyAtelier'])->name('ateliers.destroy');
+        Route::put('/abonnements/canaux', [ParametreWebController::class, 'updateCanaux'])->name('canaux.update');
         Route::post('/abonnements/plans', [ParametreWebController::class, 'storePlan'])->name('plans.store');
         Route::put('/abonnements/plans/{plan}', [ParametreWebController::class, 'updatePlan'])->name('plans.update');
         Route::delete('/abonnements/plans/{plan}', [ParametreWebController::class, 'destroyPlan'])->name('plans.destroy');
     });
 
     // ---- Mesures (nouvelle commande) ----
-    Route::get('/mesures/nouveau', [MesureWebController::class, 'create'])->name('mesures.create');
-    Route::post('/mesures', [MesureWebController::class, 'store'])->name('mesures.store');
+    Route::get('/mesures/nouveau', [MesureWebController::class, 'create'])->name('mesures.create')->middleware('role:SUPERADMIN,PROPRIETAIRE,SECRETAIRE');
+    Route::post('/mesures', [MesureWebController::class, 'store'])->name('mesures.store')->middleware('role:SUPERADMIN,PROPRIETAIRE,SECRETAIRE');
 
     // ---- Clients ----
     Route::prefix('clients')->name('clients.')->group(function () {
@@ -107,7 +108,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     });
 
     // ---- Modèles ----
-    Route::prefix('modeles')->name('modeles.')->group(function () {
+    Route::prefix('modeles')->name('modeles.')->middleware('role:SUPERADMIN,PROPRIETAIRE,SECRETAIRE')->group(function () {
         Route::get('/', [ModeleWebController::class, 'index'])->name('index');
         Route::post('/rapide', [ModeleWebController::class, 'quickStore'])->name('quick-store');
         Route::post('/rapide-video', [ModeleWebController::class, 'quickStoreVideos'])->name('quick-store-videos');
@@ -127,7 +128,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     });
 
     // ---- Rendez-vous ----
-    Route::prefix('rendezvous')->name('rendezvous.')->group(function () {
+    Route::prefix('rendezvous')->name('rendezvous.')->middleware('role:SUPERADMIN,PROPRIETAIRE,SECRETAIRE')->group(function () {
         Route::get('/', [RendezvousWebController::class, 'index'])->name('index');
         Route::post('/', [RendezvousWebController::class, 'store'])->name('store');
         Route::put('/{id}', [RendezvousWebController::class, 'update'])->name('update');
@@ -137,7 +138,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     });
 
     // ---- Paiements ----
-    Route::prefix('paiements')->name('paiements.')->group(function () {
+    Route::prefix('paiements')->name('paiements.')->middleware('role:SUPERADMIN,PROPRIETAIRE,SECRETAIRE')->group(function () {
         Route::get('/', [PaiementWebController::class, 'index'])->name('index');
         Route::post('/clients', [PaiementWebController::class, 'storeClient'])->name('clients.store');
         Route::post('/tailleurs', [PaiementWebController::class, 'storeTailleur'])->name('tailleurs.store');
@@ -147,7 +148,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     });
 
     // ---- Utilisateurs ----
-    Route::prefix('utilisateurs')->name('utilisateurs.')->group(function () {
+    Route::prefix('utilisateurs')->name('utilisateurs.')->middleware('role:SUPERADMIN,PROPRIETAIRE')->group(function () {
         Route::get('/', [UtilisateurWebController::class, 'index'])->name('index');
         Route::post('/', [UtilisateurWebController::class, 'store'])->name('store');
         Route::put('/{id}', [UtilisateurWebController::class, 'update'])->name('update');
@@ -166,5 +167,5 @@ Route::middleware(['auth', 'subscription'])->group(function () {
 
     // ---- WhatsApp Business API ----
     Route::get('/whatsapp/status', [WhatsAppWebController::class, 'status'])->name('whatsapp.status');
-    Route::post('/whatsapp/send-receipt', [WhatsAppWebController::class, 'sendReceipt'])->name('whatsapp.send-receipt');
+    Route::post('/whatsapp/send-receipt', [WhatsAppWebController::class, 'sendReceipt'])->middleware('throttle:30,1')->name('whatsapp.send-receipt');
 });

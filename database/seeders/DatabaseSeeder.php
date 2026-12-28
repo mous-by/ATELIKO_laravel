@@ -61,16 +61,22 @@ class DatabaseSeeder extends Seeder
             'prenom'        => 'Moustapha',
             'nom'           => 'BARRY',
             'telephone'     => '74745669',
-            'mot_de_passe'  => Hash::make('superadmin123'),
             'role'          => 'SUPERADMIN',
             'actif'         => true,
-        ])->save();
+        ]);
+        // Ne jamais écraser un mot de passe existant, ni en publier un dans le code.
+        $motDePasse = null;
+        if (!$superadmin->exists) {
+            $motDePasse = env('SUPERADMIN_PASSWORD') ?: Str::random(14);
+            $superadmin->mot_de_passe = Hash::make($motDePasse);
+        }
+        $superadmin->save();
 
         $superadmin->permissions()->sync(Permission::pluck('id'));
 
         $this->command->info('');
         $this->command->info('✓ Initialisation OK');
         $this->command->info('  ' . Permission::count() . ' permissions uniques vérifiées');
-        $this->command->info('  SUPERADMIN : barrymoustpaha485@gmail.com / superadmin123');
+        $this->command->info('  SUPERADMIN : barrymoustpaha485@gmail.com / ' . ($motDePasse ?? '(mot de passe inchangé)'));
     }
 }

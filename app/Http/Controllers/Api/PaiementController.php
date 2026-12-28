@@ -93,6 +93,7 @@ class PaiementController extends Controller
 
     public function createPaiementTailleur(Request $request)
     {
+        abort_if($request->user()->isTailleur(), 403);
         $request->validate([
             'tailleurId' => 'required|uuid|exists:utilisateurs,id',
             'montant' => 'required|numeric|min:0.01',
@@ -120,6 +121,7 @@ class PaiementController extends Controller
     public function getPaiementsTailleur(Request $request, $tailleurId)
     {
         $user = $request->user();
+        abort_if($user->isTailleur() && $user->id !== $tailleurId, 403);
         $tailleur = Utilisateur::where('atelier_id', $user->atelier_id)->findOrFail($tailleurId);
 
         $paiementsQuery = Paiement::where('atelier_id', $user->atelier_id)
@@ -162,7 +164,8 @@ class PaiementController extends Controller
 
     public function statistiques(Request $request)
     {
-        $atelierId = $request->query('atelierId', $request->user()->atelier_id);
+        abort_if($request->user()->isTailleur(), 403);
+        $atelierId = $this->atelierAutorise($request->user(), $request->query('atelierId'));
 
         $totalEncaisse = Paiement::where('atelier_id', $atelierId)->where('type_paiement', 'CLIENT')->sum('montant');
         $totalDecaisse = Paiement::where('atelier_id', $atelierId)->where('type_paiement', 'TAILLEUR')->sum('montant');
@@ -181,7 +184,8 @@ class PaiementController extends Controller
 
     public function synthese(Request $request)
     {
-        $atelierId = $request->query('atelierId', $request->user()->atelier_id);
+        abort_if($request->user()->isTailleur(), 403);
+        $atelierId = $this->atelierAutorise($request->user(), $request->query('atelierId'));
         $now = now();
 
         $encaissementsMois = Paiement::where('atelier_id', $atelierId)
@@ -210,6 +214,7 @@ class PaiementController extends Controller
 
     public function enregistrerSortie(Request $request, $clientId)
     {
+        abort_if($request->user()->isTailleur(), 403);
         $user = $request->user();
         Client::where('atelier_id', $user->atelier_id)->findOrFail($clientId);
 
@@ -233,7 +238,8 @@ class PaiementController extends Controller
 
     public function recouvrementMensuel(Request $request)
     {
-        $atelierId = $request->query('atelierId', $request->user()->atelier_id);
+        abort_if($request->user()->isTailleur(), 403);
+        $atelierId = $this->atelierAutorise($request->user(), $request->query('atelierId'));
         $month = $request->query('month', now()->month);
         $year = $request->query('year', now()->year);
 
@@ -256,7 +262,7 @@ class PaiementController extends Controller
 
     public function rechercheClients(Request $request)
     {
-        $atelierId = $request->query('atelierId', $request->user()->atelier_id);
+        $atelierId = $this->atelierAutorise($request->user(), $request->query('atelierId'));
         $term = $request->query('searchTerm', '');
         $statutPaiement = $request->query('statutPaiement');
 
@@ -297,7 +303,7 @@ class PaiementController extends Controller
     public function rechercheTailleurs(Request $request)
     {
         abort_if($request->user()->isTailleur(), 403);
-        $atelierId = $request->query('atelierId', $request->user()->atelier_id);
+        $atelierId = $this->atelierAutorise($request->user(), $request->query('atelierId'));
         $term = $request->query('searchTerm', '');
         $statutPaiement = $request->query('statutPaiement');
 
@@ -338,16 +344,18 @@ class PaiementController extends Controller
 
     public function recuClient($paiementId, Request $request)
     {
-        $atelierId = $request->query('atelierId');
-        $paiement = Paiement::with(['client.mesures', 'atelier'])->findOrFail($paiementId);
+        abort_if($request->user()->isTailleur(), 403);
+        $paiement = Paiement::with(['client.mesures', 'atelier'])->where('type_paiement', 'CLIENT')->findOrFail($paiementId);
+        $this->atelierAutorise($request->user(), $paiement->atelier_id);
 
         return response()->json($this->buildRecu($paiement));
     }
 
     public function recuClientDu($clientId, Request $request)
     {
-        $atelierId = $request->query('atelierId');
+        abort_if($request->user()->isTailleur(), 403);
         $client = Client::with(['mesures', 'paiements'])->findOrFail($clientId);
+        $this->atelierAutorise($request->user(), $client->atelier_id);
 
         $montantTotal = $client->mesures->sum('prix');
         $montantPaye = $client->paiements->where('type_paiement', 'CLIENT')->sum('montant');
@@ -365,6 +373,7 @@ class PaiementController extends Controller
             'avancePaye' => $montantPaye,
             'montantRestant' => max(0, $montantTotal - $montantPaye),
             'resteAPayer' => max(0, $montantTotal - $montantPaye),
+            'prixADefinir' => $client->prixADefinir(),
             'nbModeles' => $client->mesures->count(),
             'nombreModeles' => $client->mesures->count(),
             'date' => now()->toDateString(),
@@ -378,7 +387,10 @@ class PaiementController extends Controller
 
     public function recuTailleur($paiementId, Request $request)
     {
-        $paiement = Paiement::with(['tailleur', 'atelier'])->findOrFail($paiementId);
+        $user = $request->user();
+        $paiement = Paiement::with(['tailleur', 'atelier'])->where('type_paiement', 'TAILLEUR')->findOrFail($paiementId);
+        $this->atelierAutorise($user, $paiement->atelier_id);
+        abort_if($user->isTailleur() && $paiement->tailleur_id !== $user->id, 403);
         return response()->json($this->buildRecuTailleur($paiement));
     }
 
@@ -407,6 +419,7 @@ class PaiementController extends Controller
             'avancePaye' => $montantPaye,
             'montantRestant' => max(0, $montantTotal - $montantPaye),
             'resteAPayer' => max(0, $montantTotal - $montantPaye),
+            'prixADefinir' => $client?->prixADefinir() ?? false,
             'nbModeles' => $client ? $client->mesures->count() : 0,
             'nombreModeles' => $client ? $client->mesures->count() : 0,
             'moyen' => $p->moyen,

@@ -48,30 +48,30 @@ class WhatsAppService
     }
 
     /**
-     * Upload une image (base64 data URL) vers les serveurs Meta et retourne le media_id.
+     * Envoie un fichier (data URL base64) vers les serveurs Meta et retourne le media_id.
      * Retourne null en cas d'échec.
      */
-    public function uploadImage(string $base64DataUrl): ?string
+    public function uploadMedia(string $dataUrl, string $mime, string $filename): ?string
     {
-        // Retirer le préfixe "data:image/png;base64,"
-        $binary = base64_decode(preg_replace('/^data:image\/\w+;base64,/', '', $base64DataUrl));
+        $binary = base64_decode(preg_replace('/^data:[^,]*,/', '', $dataUrl), true);
 
         if (empty($binary)) {
-            Log::warning('[WhatsApp] Image base64 invalide.');
+            Log::warning('[WhatsApp] Fichier base64 invalide.', ['type' => $mime]);
             return null;
         }
 
         try {
             $response = Http::withToken($this->token)
                 ->timeout(30)
-                ->attach('file', $binary, 'receipt.png', ['Content-Type' => 'image/png'])
+                ->attach('file', $binary, $filename, ['Content-Type' => $mime])
                 ->post("{$this->baseUrl}/media", [
                     'messaging_product' => 'whatsapp',
-                    'type'              => 'image/png',
+                    'type'              => $mime,
                 ]);
 
             if (!$response->successful()) {
-                Log::warning('[WhatsApp] Upload image échoué', [
+                Log::warning('[WhatsApp] Upload échoué', [
+                    'type'     => $mime,
                     'status'   => $response->status(),
                     'response' => $response->json(),
                 ]);
@@ -80,7 +80,7 @@ class WhatsAppService
 
             return $response->json('id');
         } catch (\Throwable $e) {
-            Log::error('[WhatsApp] Erreur upload image : ' . $e->getMessage());
+            Log::error('[WhatsApp] Erreur upload : ' . $e->getMessage());
             return null;
         }
     }
@@ -136,20 +136,20 @@ class WhatsAppService
             'document'          => [
                 'id'       => $mediaId,
                 'filename' => $filename,
-                'caption'  => $caption,
+                'caption'  => mb_substr($caption, 0, 1024),
             ],
         ];
 
         return $this->post('/messages', $body);
     }
 
-    // ─── Méthode principale : essai image → fallback texte ───────────────────
+    // ─── Méthode principale : PDF → image → texte ────────────────────────────
 
     /**
-     * Envoie le reçu complet : image si possible, texte sinon.
+     * Envoie le reçu en PDF ; si WhatsApp le refuse, en image ; en dernier recours, le texte.
      * Retourne un tableau ['success', 'method', 'error']
      */
-    public function sendReceipt(string $rawPhone, string $base64Image, string $textMessage): array
+    public function sendReceipt(string $rawPhone, string $pdf, string $image, string $text, string $reference = 'ticket'): array
     {
         if (!$this->isConfigured()) {
             return ['success' => false, 'method' => null, 'error' => 'api_not_configured'];
@@ -161,25 +161,22 @@ class WhatsAppService
             return ['success' => false, 'method' => null, 'error' => 'invalid_phone'];
         }
 
-        // ── Tentative 1 : image + légende courte
-        if (!empty($base64Image)) {
-            $mediaId = $this->uploadImage($base64Image);
-
-            if ($mediaId) {
-                // Légende = première ligne du texte (nom atelier + statut)
-                $caption = collect(explode("\n", $textMessage))->take(2)->join(' — ');
-                $sent = $this->sendImage($phone, $mediaId, $caption);
-
-                if ($sent) {
-                    return ['success' => true, 'method' => 'image'];
-                }
+        if ($pdf !== '') {
+            $filename = 'recu-' . $reference . '.pdf';
+            $mediaId = $this->uploadMedia($pdf, 'application/pdf', $filename);
+            if ($mediaId && $this->sendDocument($phone, $mediaId, $filename, $text)) {
+                return ['success' => true, 'method' => 'pdf'];
             }
         }
 
-        // ── Tentative 2 : texte seul
-        $sent = $this->sendText($phone, $textMessage);
+        if ($image !== '') {
+            $mediaId = $this->uploadMedia($image, 'image/png', 'recu-' . $reference . '.png');
+            if ($mediaId && $this->sendImage($phone, $mediaId, $text)) {
+                return ['success' => true, 'method' => 'image'];
+            }
+        }
 
-        if ($sent) {
+        if ($this->sendText($phone, $text)) {
             return ['success' => true, 'method' => 'text'];
         }
 

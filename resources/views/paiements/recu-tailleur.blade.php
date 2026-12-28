@@ -214,38 +214,11 @@
     document.getElementById('btnWhatsApp').addEventListener('click', async function() {
         if (!imgFile) await captureTicket();
 
-        var lines = [
-            '*🏭 ' + atelierNom + '*',
-            '─────────────────',
-            '🧾 *Reçu Tailleur*',
-            'Réf : ' + reference,
-            'Date : ' + dateImp,
-            'Tailleur : ' + beneficiaire,
-        ];
-        if (contact) lines.push('📞 ' + contact);
-        lines.push('─────────────────');
-        if (paiementsHist.length > 0) {
-            lines.push('*Paiements :*');
-            paiementsHist.forEach(function(p) {
-                lines.push('  ' + (p.date || '—') + ' · ' + (p.moyen || 'ESPECES') + ' · ' + Number(p.montant||0).toLocaleString('fr-FR') + ' F');
-            });
-            lines.push('─────────────────');
-        }
-        lines.push('💰 Total dû : ' + fmt(totalDu));
-        lines.push('✅ Versé : ' + fmt(totalPaye));
-        if (restant > 0) {
-            lines.push('⏳ Reste à verser : *' + fmt(restant) + '*');
-        } else {
-            lines.push('🎉 *Compte soldé !*');
-        }
-        lines.push('─────────────────');
-        lines.push('Merci pour votre travail chez *' + atelierNom + '* !');
-
         if (typeof window.receiptSendWhatsApp === 'function') {
             await window.receiptSendWhatsApp({
                 imgFile    : imgFile,
                 imgDataUrl : imgDataUrl,
-                waText     : lines.join('\n'),
+                waText     : '*' + atelierNom + '*\nBonjour ' + beneficiaire + ',\nVoici votre reçu ' + reference + '.',
                 contact    : contact,
                 reference  : reference,
                 atelierNom : atelierNom,

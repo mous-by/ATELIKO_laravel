@@ -85,6 +85,7 @@ class AffectationWebController extends Controller
         ]);
 
         $user = Auth::user();
+        Utilisateur::where('atelier_id', $user->atelier_id)->where('role', 'TAILLEUR')->findOrFail($request->tailleur_id);
         $mesures = Mesure::where('atelier_id', $user->atelier_id)
             ->whereIn('id', $request->selected_mesures)
             ->where('affecte', false)
@@ -222,11 +223,13 @@ class AffectationWebController extends Controller
             'totalDu'          => $paiement['totalDu'],
             'avancePaye'       => $paiement['montantPaye'],
             'resteAPayer'      => $paiement['resteAPayer'],
+            'prixADefinir'     => $paiement['prixADefinir'],
             'atelierNom'       => $atelierNom,
             'readyMessage'     => $isSolde
                 ? 'Votre commande est prête. Vous pouvez passer la récupérer chez ' . $atelierNom . '.'
+                : ($paiement['prixADefinir'] ? 'Votre habit est prêt. Le prix reste à définir avec ' . $atelierNom . ' avant la récupération.'
                 : 'Votre habit est prêt, mais le rendez-vous de récupération sera effectif après règlement du solde de '
-                    . number_format($paiement['resteAPayer'], 0, ',', ' ') . ' FCFA.',
+                    . number_format($paiement['resteAPayer'], 0, ',', ' ') . ' FCFA.'),
             'messageMarketing' => $isSolde
                 ? 'Bonjour ' . $prenom . ', votre habit est prêt. Passez chez ' . $atelierNom . ' pour le récupérer. Merci !'
                 : 'Bonjour ' . $prenom . ', votre habit est prêt. Merci de régler le solde avant la récupération chez ' . $atelierNom . '.',
@@ -235,25 +238,7 @@ class AffectationWebController extends Controller
 
     private function resumePaiementClient(?Client $client): array
     {
-        if (!$client) {
-            return ['totalDu' => 0.0, 'montantPaye' => 0.0, 'resteAPayer' => 0.0, 'estSolde' => false];
-        }
-
-        $totalDu = $client->relationLoaded('mesures')
-            ? (float) $client->mesures->sum('prix')
-            : (float) $client->mesures()->sum('prix');
-
-        $montantPaye = $client->relationLoaded('paiements')
-            ? (float) $client->paiements->where('type_paiement', 'CLIENT')->sum('montant')
-            : (float) $client->paiements()->where('type_paiement', 'CLIENT')->sum('montant');
-
-        $resteAPayer = max(0, $totalDu - $montantPaye);
-
-        return [
-            'totalDu' => $totalDu,
-            'montantPaye' => $montantPaye,
-            'resteAPayer' => $resteAPayer,
-            'estSolde' => $totalDu > 0 && $resteAPayer <= 0,
-        ];
+        return $client?->resumePaiement()
+            ?? ['totalDu' => 0.0, 'montantPaye' => 0.0, 'resteAPayer' => 0.0, 'prixADefinir' => false, 'estSolde' => false];
     }
 }

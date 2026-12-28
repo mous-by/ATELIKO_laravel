@@ -29,7 +29,7 @@
                             </div>
                         </td>
                         <td><span class="badge bg-primary">{{ $u->role }}</span></td>
-                        <td>{{ $u->email }}</td>
+                        <td>{{ str_ends_with($u->email, '@ateliko.local') ? '—' : $u->email }}</td>
                         <td>{{ $u->telephone ?: '—' }}</td>
                         <td>{{ $u->atelier?->nom ?: '—' }}</td>
                         <td><span class="badge {{ $u->actif ? 'bg-success' : 'bg-secondary' }}">{{ $u->actif ? 'Actif' : 'Inactif' }}</span></td>
@@ -39,7 +39,7 @@
                                 data-id="{{ $u->id }}"
                                 data-prenom="{{ $u->prenom }}"
                                 data-nom="{{ $u->nom }}"
-                                data-email="{{ $u->email }}"
+                                data-email="{{ str_ends_with($u->email, '@ateliko.local') ? '' : $u->email }}"
                                 data-telephone="{{ $u->telephone }}"
                                 data-role="{{ $u->role }}"
                                 data-atelier-id="{{ $u->atelier_id }}">
@@ -68,7 +68,7 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    @if($errors->any())
+    @if($errors->any() && old('_creation'))
     var elCreate = document.getElementById('userCreate');
     if (elCreate) new bootstrap.Modal(elCreate).show();
     @endif
@@ -84,7 +84,11 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('param_edit_email').value     = btn.dataset.email     || '';
             document.getElementById('param_edit_telephone').value = btn.dataset.telephone || '';
             var roleEl = document.getElementById('param_edit_role');
-            if (roleEl) roleEl.value = btn.dataset.role || '';
+            if (roleEl) {
+                roleEl.value = btn.dataset.role || '';
+                // Rôle non modifiable (propriétaire, SuperAdmin) : le champ est désactivé et n'est pas envoyé.
+                roleEl.disabled = roleEl.value !== btn.dataset.role;
+            }
             var atelierEl = document.getElementById('param_edit_atelier_id');
             if (atelierEl) atelierEl.value = btn.dataset.atelierId || '';
             document.getElementById('formParamEditUser').action = '/utilisateurs/' + btn.dataset.id;
@@ -115,12 +119,12 @@ document.addEventListener('DOMContentLoaded', function () {
                             <input type="text" name="nom" id="param_edit_nom" class="form-control" required>
                         </div>
                         <div class="col-12">
-                            <label class="form-label fw-medium">Email *</label>
-                            <input type="email" name="email" id="param_edit_email" class="form-control" required>
+                            <label class="form-label fw-medium">Email <small class="text-muted">(facultatif)</small></label>
+                            <input type="email" name="email" id="param_edit_email" class="form-control">
                         </div>
                         <div class="col-12">
-                            <label class="form-label fw-medium">Téléphone</label>
-                            <input type="text" name="telephone" id="param_edit_telephone" class="form-control">
+                            <label class="form-label fw-medium"><i class="bx bx-phone"></i> Téléphone * <small class="text-muted">(sert à se connecter)</small></label>
+                            <input type="tel" inputmode="tel" name="telephone" id="param_edit_telephone" class="form-control" required>
                         </div>
                         @if($user->isSuperAdmin())
                         <div class="col-12">
@@ -165,11 +169,15 @@ document.addEventListener('DOMContentLoaded', function () {
         <div class="modal-content">
             <form action="{{ route('utilisateurs.store') }}" method="POST">
                 @csrf
+                <input type="hidden" name="_creation" value="1">
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title">Ajouter un utilisateur</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
+                    @if($errors->any() && old('_creation'))
+                    <div class="alert alert-danger">@foreach($errors->all() as $error)<div><i class="bx bx-error-circle me-1"></i>{{ $error }}</div>@endforeach</div>
+                    @endif
                     <div class="row g-3">
                         <div class="col-sm-6">
                             <label class="form-label">Prénom *</label>
@@ -180,12 +188,12 @@ document.addEventListener('DOMContentLoaded', function () {
                             <input name="nom" class="form-control" value="{{ old('nom') }}" required>
                         </div>
                         <div class="col-sm-6">
-                            <label class="form-label">Email *</label>
-                            <input type="email" name="email" class="form-control" value="{{ old('email') }}" required>
+                            <label class="form-label">Email <small class="text-muted">(facultatif)</small></label>
+                            <input type="email" name="email" class="form-control" value="{{ old('email') }}">
                         </div>
                         <div class="col-sm-6">
-                            <label class="form-label">Téléphone</label>
-                            <input name="telephone" class="form-control" value="{{ old('telephone') }}" placeholder="Ex : 77000000">
+                            <label class="form-label"><i class="bx bx-phone"></i> Téléphone * <small class="text-muted">(sert à se connecter)</small></label>
+                            <input type="tel" inputmode="tel" name="telephone" class="form-control" value="{{ old('telephone') }}" placeholder="Ex : 70 00 00 00" required>
                         </div>
                         @if($user->isSuperAdmin())
                         <div class="col-sm-6">

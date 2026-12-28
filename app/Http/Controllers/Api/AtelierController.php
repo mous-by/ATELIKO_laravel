@@ -9,13 +9,17 @@ use Illuminate\Support\Str;
 
 class AtelierController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(Atelier::all()->map(fn($a) => $this->format($a)));
+        $user = $request->user();
+        $ateliers = $user->isSuperAdmin() ? Atelier::all() : Atelier::whereKey($user->atelier_id)->get();
+
+        return response()->json($ateliers->map(fn($a) => $this->format($a)));
     }
 
     public function store(Request $request)
     {
+        abort_unless($request->user()->isSuperAdmin(), 403);
         $request->validate(['nom' => 'required|string']);
 
         $atelier = Atelier::create([
@@ -29,21 +33,26 @@ class AtelierController extends Controller
         return response()->json($this->format($atelier), 201);
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
+        $this->atelierAutorise($request->user(), $id);
         return response()->json($this->format(Atelier::findOrFail($id)));
     }
 
     public function update(Request $request, $id)
     {
+        abort_unless($request->user()->isSuperAdmin(), 403);
         $atelier = Atelier::findOrFail($id);
         $atelier->update($request->only(['nom', 'adresse', 'telephone', 'email']));
         return response()->json($this->format($atelier));
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        Atelier::findOrFail($id)->delete();
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        $atelier = Atelier::findOrFail($id);
+        abort_if($atelier->utilisateurs()->exists() || $atelier->clients()->exists(), 422, 'Atelier utilisé');
+        $atelier->delete();
         return response()->noContent();
     }
 

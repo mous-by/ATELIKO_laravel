@@ -62,7 +62,8 @@
     $atelierAdresse = $client->atelier?->adresse ?? '';
     $atelierTel     = $client->atelier?->telephone ?? '';
     $resteAPayer    = max(0, $montantTotal - $montantPaye);
-    $solde          = $montantTotal > 0 && $resteAPayer <= 0;
+    $prixADefinir   = $client->prixADefinir();
+    $solde          = !$prixADefinir && $montantTotal > 0 && $resteAPayer <= 0;
     $reference      = 'CLI-' . strtoupper(substr($client->id, 0, 8));
     $dateImp        = now()->format('d/m/Y H:i');
     $beneficiaire   = trim(($client->prenom ?? '') . ' ' . ($client->nom ?? ''));
@@ -146,12 +147,12 @@
 
     <div class="rt-div">· · · · · · · · · · · · · · · · · · · · ·</div>
 
-    <div class="rt-row"><span class="rt-label">Total des commandes</span><span class="rt-value">{{ number_format($montantTotal,0,',',' ') }} FCFA</span></div>
+    <div class="rt-row"><span class="rt-label">Total des commandes</span><span class="rt-value">{{ $prixADefinir ? 'À définir' : number_format($montantTotal,0,',',' ') . ' FCFA' }}</span></div>
     <div class="rt-row"><span class="rt-label" style="color:#198754">Montant payé</span><span class="rt-value" style="color:#198754">{{ number_format($montantPaye,0,',',' ') }} FCFA</span></div>
     <div class="rt-row" style="font-weight:700">
-        <span class="rt-label" style="color:{{ $resteAPayer > 0 ? '#dc3545' : '#198754' }}">Reste à payer</span>
-        <span class="rt-value" style="color:{{ $resteAPayer > 0 ? '#dc3545' : '#198754' }}">
-            {{ number_format($resteAPayer,0,',',' ') }} FCFA
+        <span class="rt-label" style="color:{{ $prixADefinir || $resteAPayer > 0 ? '#dc3545' : '#198754' }}">Reste à payer</span>
+        <span class="rt-value" style="color:{{ $prixADefinir || $resteAPayer > 0 ? '#dc3545' : '#198754' }}">
+            {{ $prixADefinir ? 'À définir' : number_format($resteAPayer,0,',',' ') . ' FCFA' }}
         </span>
     </div>
 
@@ -219,7 +220,7 @@
                 'Réf: ' + reference,
                 'Client: ' + beneficiaire,
                 'Payé: ' + montantPaye + ' FCFA',
-                'Reste: ' + resteAPayer + ' FCFA',
+                'Reste: ' + ({{ $prixADefinir ? 'true' : 'false' }} ? 'a definir' : resteAPayer + ' FCFA') + '',
                 'Date: ' + dateImp,
             ];
             var qr = qrcode(0, 'M');
@@ -253,42 +254,11 @@
     document.getElementById('btnWhatsApp').addEventListener('click', async function() {
         if (!imgFile) await captureTicket();
 
-        // Construire le texte WhatsApp avec détail des commandes
-        var lines = [
-            '*🏭 ' + atelierNom + '*',
-            '─────────────────',
-            '🧾 *Reçu Client*',
-            'Réf : ' + reference,
-            'Date : ' + dateImp,
-            'Client : ' + beneficiaire,
-        ];
-        if (contact) lines.push('📞 ' + contact);
-        lines.push('─────────────────');
-        if (mesures.length > 0) {
-            lines.push('*Commandes :*');
-            mesures.forEach(function(m, i) {
-                var label = m.modeleNom || m.typeVetement || 'Commande ' + (i+1);
-                lines.push('  ' + (i+1) + '. ' + label + ' — ' + Number(m.prix||0).toLocaleString('fr-FR') + ' F');
-            });
-            lines.push('─────────────────');
-        }
-        lines.push('💰 Total : ' + fmt(montantTotal));
-        lines.push('✅ Payé : ' + fmt(montantPaye));
-        if (resteAPayer > 0) {
-            lines.push('⚠️ Reste à payer : *' + fmt(resteAPayer) + '*');
-        } else {
-            lines.push('🎉 *Compte soldé !*');
-        }
-        lines.push('─────────────────');
-        lines.push('Merci de votre confiance chez *' + atelierNom + '* !');
-
-        var waText = lines.join('\n');
-
         if (typeof window.receiptSendWhatsApp === 'function') {
             await window.receiptSendWhatsApp({
                 imgFile    : imgFile,
                 imgDataUrl : imgDataUrl,
-                waText     : waText,
+                waText     : '*' + atelierNom + '*\nBonjour ' + beneficiaire + ',\nVoici votre reçu ' + reference + '.',
                 contact    : contact,
                 reference  : reference,
                 atelierNom : atelierNom,

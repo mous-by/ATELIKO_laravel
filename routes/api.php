@@ -35,7 +35,7 @@ Route::get('/modeles/videos/{filename}', [ModeleController::class, 'serveVideo']
 // ================================================================
 // Routes API protégées (Bearer Token Sanctum)
 // ================================================================
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'actif', 'subscription'])->group(function () {
 
     // ---- Ateliers ----
     Route::prefix('ateliers')->group(function () {
@@ -46,10 +46,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/{id}', [AtelierController::class, 'destroy']);
     });
 
-    // ---- Abonnements ----
-    Route::prefix('subscription')->group(function () {
+    // ---- Abonnements (accessibles même expiré, pour pouvoir payer) ----
+    Route::prefix('subscription')->withoutMiddleware('subscription')->group(function () {
         Route::get('/current', [SubscriptionController::class, 'current']);
         Route::get('/plans', [SubscriptionController::class, 'plans']);
+        Route::get('/canaux', [SubscriptionController::class, 'canaux']);
         Route::get('/payments', [SubscriptionController::class, 'payments']);
         Route::post('/payments/manual-submit', [SubscriptionController::class, 'submitManualPayment']);
     });

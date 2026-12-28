@@ -1,177 +1,175 @@
 @extends('layouts.app')
 @section('title', 'Rendez-vous')
-@section('page-title', 'Gestion des rendez-vous')
+@section('page-title', 'Rendez-vous')
+
+@php
+$typesRdv = [
+    'LIVRAISON' => ['🎁', 'Livraison'],
+    'ESSAYAGE' => ['👗', 'Essayage'],
+    'RETOUCHE' => ['✂️', 'Retouche'],
+    'AUTRE' => ['📌', 'Autre'],
+];
+@endphp
+
+@push('styles')
+<style>
+/* Écran conçu pour être compris sans lire : images, couleurs, grosses touches et lecture à voix haute. */
+.rdv-filtres{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rdv-filtre{border:3px solid transparent;border-radius:16px;padding:10px 4px;text-align:center;background:#fff;color:#212529;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.rdv-filtre span{display:block;font-size:1.9rem;line-height:1.2}
+.rdv-filtre b{font-size:1.3rem}
+.rdv-filtre.actif{border-color:#0d6efd;background:#e7f1ff;color:#084298}
+.rdv-nouveau{width:100%;border:0;border-radius:16px;background:#0d6efd;color:#fff;font-size:1.35rem;font-weight:800;padding:14px;margin:14px 0}
+.rdv-carte{--c:#0d6efd;background:#fff;color:#212529;border-radius:18px;border:3px solid var(--c);overflow:hidden;height:100%;display:flex;flex-direction:column}
+.rdv-attente{--c:#0d6efd}.rdv-retard{--c:#dc3545}.rdv-pret{--c:#198754}.rdv-termine,.rdv-annule{--c:#6c757d}
+.rdv-carte header{background:var(--c);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:6px 12px}
+.rdv-etat{font-size:1.15rem;font-weight:800}
+.rdv-parler{border:0;border-radius:50%;width:44px;height:44px;font-size:1.3rem;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);flex-shrink:0}
+.rdv-parler.parle{background:#ffe69c}
+.sans-voix .rdv-parler{display:none}
+.rdv-corps{display:flex;gap:12px;padding:12px;align-items:center}
+.rdv-photo{width:84px;height:84px;border-radius:14px;object-fit:cover;background:#f1f3f5;font-size:2.8rem;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.rdv-infos{flex:1;min-width:0}
+.rdv-nom{font-size:1.25rem;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.rdv-type{font-size:1.05rem}
+.rdv-argent{font-size:1.15rem;font-weight:800}
+.rdv-date{width:66px;text-align:center;border:2px solid #dee2e6;border-radius:12px;overflow:hidden;flex-shrink:0;line-height:1.15}
+.rdv-date span{display:block}
+.rdv-date-jour{background:var(--c);color:#fff;font-weight:700;font-size:.85rem;padding:2px}
+.rdv-date-num{font-size:1.9rem;font-weight:900}
+.rdv-date-mois{font-size:.85rem;padding-bottom:3px}
+.rdv-quand{padding:0 12px 8px;font-size:1.15rem;font-weight:700}
+.rdv-notes{padding:0 12px 8px;color:#495057}
+.rdv-carte footer{margin-top:auto;padding:0 12px 12px}
+.rdv-principal{width:100%;border:0;border-radius:14px;color:#fff;font-size:1.25rem;font-weight:800;padding:13px;margin-bottom:10px}
+.rdv-ronds{display:flex;gap:8px}
+.rdv-ronds>*{flex:1;min-width:0}
+.rdv-rond{display:block;width:100%;border:0;border-radius:12px;background:#f1f3f5;color:#212529;text-align:center;font-size:.8rem;font-weight:600;padding:8px 2px}
+.rdv-rond span{display:block;font-size:1.6rem;line-height:1.2}
+.rdv-etape{display:flex;align-items:center;gap:10px;font-size:1.25rem;font-weight:800;margin:18px 0 8px}
+.rdv-etape:first-child{margin-top:0}
+.rdv-touche{border:3px solid #dee2e6;border-radius:14px;background:#fff;color:#212529;padding:8px 2px;text-align:center;min-height:62px}
+.rdv-touche small,.rdv-touche b,.rdv-touche span{display:block;line-height:1.2}
+.rdv-touche b{font-size:1.35rem}
+.rdv-touche span{font-size:1.4rem}
+.rdv-touche.choisi{border-color:#198754;background:#d1e7dd;color:#0a3622}
+.rdv-touche:disabled{opacity:.3}
+.rdv-jours{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:8px}
+.rdv-heures{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:8px}
+.rdv-types{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rdv-types .rdv-touche span{font-size:2rem}
+.rdv-autre{display:flex;align-items:center;gap:10px;margin-top:8px;font-weight:600;white-space:nowrap}
+.rdv-clients{max-height:270px;overflow:auto;display:grid;gap:8px}
+.rdv-client{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 12px;min-height:0}
+.rdv-client b{font-size:1.1rem}
+.rdv-avatar{width:48px;height:48px;border-radius:50%;object-fit:cover;color:#fff;font-weight:800;font-size:1.2rem;display:flex!important;align-items:center;justify-content:center;flex-shrink:0}
+.rdv-habits{display:flex;gap:8px;overflow:auto}
+.rdv-habits .rdv-touche{width:104px;flex-shrink:0}
+.rdv-habits img{width:88px;height:88px;object-fit:cover;border-radius:10px}
+.rdv-habits .rdv-touche span{font-size:3rem;height:88px;display:flex;align-items:center;justify-content:center}
+html.dark-theme .rdv-carte,html.dark-theme .rdv-filtre,html.dark-theme .rdv-touche{background:#1f2230;color:#e4e5e6}
+html.dark-theme .rdv-rond,html.dark-theme .rdv-photo{background:#2a2d3e;color:#e4e5e6}
+html.dark-theme .rdv-notes{color:#b8bec7}
+html.dark-theme .rdv-filtre.actif{background:#17315c;color:#fff}
+html.dark-theme .rdv-touche.choisi{background:#14452f;color:#fff}
+/* Le formulaire est entre .modal-content et .modal-body : c'est le corps qui doit défiler, pas la fenêtre */
+#modalNouveauRdv .modal-content, #modalDeplacer .modal-content { max-height: 100vh; max-height: 100dvh; overflow: hidden; }
+#modalNouveauRdv form, #modalDeplacer form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+#modalNouveauRdv .modal-body, #modalDeplacer .modal-body { overflow-y: auto; min-height: 0; }
+#modalNouveauRdv .modal-footer, #modalDeplacer .modal-footer { flex-shrink: 0; }
+</style>
+@endpush
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div class="d-flex gap-2">
-        <a href="{{ route('rendezvous.index', ['filter' => 'aujourd_hui']) }}"
-           class="btn btn-sm {{ request('filter') == 'aujourd_hui' ? 'btn-primary' : 'btn-outline-primary' }}">
-            Aujourd'hui
-        </a>
-        <a href="{{ route('rendezvous.index', ['filter' => 'a_venir']) }}"
-           class="btn btn-sm {{ request('filter') == 'a_venir' ? 'btn-success' : 'btn-outline-success' }}">
-            À venir
-        </a>
-        <a href="{{ route('rendezvous.index') }}"
-           class="btn btn-sm {{ !request('filter') ? 'btn-secondary' : 'btn-outline-secondary' }}">
-            Tous
-        </a>
-    </div>
-    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNouveauRdv">
-        <i class="bx bx-calendar-plus me-2"></i>Nouveau RDV
-    </button>
-</div>
+<nav class="rdv-filtres" aria-label="Filtrer les rendez-vous">
+    @foreach(['aujourd_hui' => ['☀️', "Aujourd'hui"], 'a_faire' => ['🧵', 'À faire'], 'tous' => ['📚', 'Tous']] as $code => [$ic, $label])
+    <a href="{{ route('rendezvous.index', ['filter' => $code]) }}" class="rdv-filtre {{ $filter === $code ? 'actif' : '' }}" @if($filter === $code) aria-current="page" @endif>
+        <span>{{ $ic }}</span>{{ $label }} <b>{{ $compteurs[$code] }}</b>
+    </a>
+    @endforeach
+</nav>
 
-<div class="card">
-    <div class="card-body p-0">
-        @if($rendezvous->isEmpty())
-            <div class="text-center py-5 text-muted">
-                <i class="bx bx-calendar-x fs-1"></i>
-                <h5 class="mt-3">Aucun rendez-vous</h5>
-                <button class="btn btn-primary mt-2" data-bs-toggle="modal" data-bs-target="#modalNouveauRdv">
-                    Ajouter un RDV
-                </button>
-            </div>
-        @else
-            <div class="table-responsive">
-                <table class="table table-hover mb-0 align-middle">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Date/Heure</th>
-                            <th>Client</th>
-                            <th>Type</th>
-                            <th>Statut</th>
-                            <th>Notes</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($rendezvous as $rdv)
-                        @php
-                            $clientRdv = $rdv->client;
-                            $totalDu = $clientRdv ? (float) $clientRdv->mesures->sum('prix') : 0;
-                            $montantPaye = $clientRdv ? (float) $clientRdv->paiements->where('type_paiement', 'CLIENT')->sum('montant') : 0;
-                            $resteAPayer = max(0, $totalDu - $montantPaye);
-                            $clientSolde = $totalDu > 0 && $resteAPayer <= 0;
-                        @endphp
-                        <tr class="{{ $rdv->date_rdv->isToday() ? 'table-warning' : '' }}">
-                            <td>
-                                <strong>{{ $rdv->date_rdv->format('d/m/Y') }}</strong>
-                                <br><small class="text-muted">{{ $rdv->date_rdv->format('H:i') }}</small>
-                            </td>
-                            <td>
-                                <strong>{{ $rdv->client?->prenom }} {{ $rdv->client?->nom }}</strong>
-                                <br><small class="text-muted">{{ $rdv->client?->contact }}</small>
-                            </td>
-                            <td><span class="badge bg-light text-dark">{{ $rdv->type_rendezvous }}</span></td>
-                            <td>@include('partials.badge-statut', ['statut' => $rdv->statut])</td>
-                            <td><small class="text-muted">{{ Str::limit($rdv->notes, 40) }}</small></td>
-                            <td>
-                                <div class="d-flex flex-wrap gap-1">
-                                @if($rdv->statut === 'PLANIFIE')
-                                <form action="{{ route('rendezvous.statut', $rdv->id) }}" method="POST" class="d-inline">
-                                    @csrf @method('PATCH')
-                                    <input type="hidden" name="statut" value="CONFIRME">
-                                    <button class="btn btn-sm btn-outline-primary">RDV confirmé</button>
-                                </form>
-                                @endif
-                                @if(in_array($rdv->statut, ['PLANIFIE', 'CONFIRME']))
-                                {{-- Habit terminé avant la date de RDV : on informe le client, même s'il reste un solde. --}}
-                                <button class="btn btn-sm btn-success btn-rdv-pret"
-                                    data-id="{{ $rdv->id }}"
-                                    data-url="{{ route('rendezvous.pret', $rdv->id) }}"
-                                    title="Habit terminé — notifier le client par WhatsApp">
-                                    <i class="bx bx-check-shield me-1"></i>Habit prêt
-                                </button>
-                                @if($resteAPayer > 0)
-                                    <small class="text-danger fw-semibold align-self-center">
-                                        Reste {{ number_format($resteAPayer, 0, ',', ' ') }} FCFA
-                                    </small>
-                                @endif
-                                <form action="{{ route('rendezvous.statut', $rdv->id) }}" method="POST" class="d-inline">
-                                    @csrf @method('PATCH')
-                                    <input type="hidden" name="statut" value="ANNULE">
-                                    <button class="btn btn-sm btn-outline-danger">Annuler</button>
-                                </form>
-                                @endif
-                                @if($rdv->statut === 'PRET')
-                                <form action="{{ route('rendezvous.statut', $rdv->id) }}" method="POST" class="d-inline">
-                                    @csrf @method('PATCH')
-                                    <input type="hidden" name="statut" value="TERMINE">
-                                    <button class="btn btn-sm btn-outline-success">Client a récupéré</button>
-                                </form>
-                                @endif
-                                </div>
-                            </td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-            <div class="p-3 d-flex justify-content-center">
-                {{ $rendezvous->links() }}
-            </div>
-        @endif
-    </div>
-</div>
+<button type="button" class="rdv-nouveau" data-bs-toggle="modal" data-bs-target="#modalNouveauRdv">➕ 📅 Nouveau rendez-vous</button>
 
-<!-- Modal Nouveau RDV -->
-<div class="modal fade" id="modalNouveauRdv" tabindex="-1">
-    <div class="modal-dialog">
+@if($rendezvous->isEmpty())
+<div class="text-center py-5 text-muted"><div style="font-size:4rem">📭</div><h5>Aucun rendez-vous</h5></div>
+@else
+<div class="row g-3">
+    @foreach($rendezvous as $rdv)
+    @include('rendezvous.partials.carte')
+    @endforeach
+</div>
+<div class="p-3 d-flex justify-content-center">{{ $rendezvous->links() }}</div>
+@endif
+
+<!-- Nouveau rendez-vous -->
+<div class="modal fade" id="modalNouveauRdv" tabindex="-1" aria-label="Nouveau rendez-vous">
+    <div class="modal-dialog modal-lg modal-fullscreen-md-down">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title"><i class="bx bx-calendar-plus me-2"></i>Nouveau rendez-vous</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title text-white">➕ 📅 Nouveau rendez-vous</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
             </div>
             <form id="formNouveauRdv" action="{{ route('rendezvous.store') }}" method="POST">
                 @csrf
+                <input type="hidden" name="client_id" id="rdvClientId">
+                <input type="hidden" name="mesure_id" id="rdvMesureId">
+                <input type="hidden" name="type_rendezvous" id="rdvType" value="LIVRAISON">
                 <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label fw-medium">Client *</label>
-                        <select name="client_id" id="rdvClientId" class="form-select" required>
-                            <option value="">-- Sélectionner un client --</option>
-                            @foreach($clients as $client)
-                            <option value="{{ $client->id }}">{{ $client->prenom }} {{ $client->nom }}{{ $client->contact ? ' — '.$client->contact : '' }}</option>
-                            @endforeach
-                        </select>
+                    <div class="rdv-etape">👤 Quel client ? <button type="button" class="rdv-parler" data-parler="Quel client ? Touchez le client." aria-label="Écouter">🔊</button></div>
+                    <input type="search" id="rdvRecherche" class="form-control form-control-lg mb-2" placeholder="🔍 Nom ou téléphone" aria-label="Chercher un client" autocomplete="off">
+                    <div class="rdv-clients" id="rdvClients">
+                        @forelse($clients as $client)
+                        @php $nomClient = trim($client->prenom . ' ' . $client->nom); @endphp
+                        <button type="button" class="rdv-touche rdv-client" data-client="{{ $client->id }}" data-dire="{{ $nomClient }}" data-cherche="{{ Str::lower($nomClient . ' ' . $client->contact) }}">
+                            @if($client->photo_url)
+                            <img src="{{ $client->photo_url }}" class="rdv-avatar" alt="" loading="lazy">
+                            @else
+                            <span class="rdv-avatar" style="background:hsl({{ crc32($client->id) % 360 }} 55% 40%)">{{ mb_strtoupper(mb_substr($client->prenom, 0, 1) . mb_substr($client->nom, 0, 1)) }}</span>
+                            @endif
+                            <div><b>{{ $nomClient }}</b><small>{{ $client->contact ? '📞 ' . $client->contact : '' }}</small></div>
+                        </button>
+                        @empty
+                        <a href="{{ route('clients.create') }}" class="btn btn-primary btn-lg">👤➕ Ajouter un client</a>
+                        @endforelse
                     </div>
 
-                    {{-- Mesures du client (chargées dynamiquement) --}}
-                    <div class="mb-3" id="rdvMesureWrap" style="display:none">
-                        <label class="form-label fw-medium">Mesure concernée</label>
-                        <select name="mesure_id" id="rdvMesureId" class="form-select">
-                            <option value="">-- Aucune / Générale --</option>
-                        </select>
+                    <div id="rdvHabitsZone" class="d-none">
+                        <div class="rdv-etape">👕 Quel habit ? <button type="button" class="rdv-parler" data-parler="Quel habit ? Touchez la photo de l'habit." aria-label="Écouter">🔊</button></div>
+                        <div class="rdv-habits" id="rdvHabits"></div>
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label fw-medium">Type de rendez-vous *</label>
-                        <div class="d-flex flex-wrap gap-2" id="rdvTypeChips">
-                            @foreach($types as $type)
-                            <input type="radio" name="type_rendezvous" id="rdvType_{{ $type }}" value="{{ $type }}" class="d-none" {{ $loop->first ? 'checked' : '' }}>
-                            <label for="rdvType_{{ $type }}" class="btn btn-sm btn-outline-primary rdv-type-chip {{ $loop->first ? 'active' : '' }}">
-                                {{ $type }}
-                            </label>
-                            @endforeach
-                        </div>
+                    <div class="rdv-etape">❓ Pourquoi ? <button type="button" class="rdv-parler" data-parler="Pourquoi ? Livraison, essayage, retouche, ou autre." aria-label="Écouter">🔊</button></div>
+                    <div class="rdv-types">
+                        @foreach($types as $type)
+                        <button type="button" class="rdv-touche {{ $loop->first ? 'choisi' : '' }}" data-type="{{ $type }}" data-dire="{{ $typesRdv[$type][1] }}"><span>{{ $typesRdv[$type][0] }}</span><small>{{ $typesRdv[$type][1] }}</small></button>
+                        @endforeach
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-medium">Date et heure *</label>
-                        <input type="datetime-local" name="date_rdv" class="form-control" required
-                               min="{{ now()->format('Y-m-d\TH:i') }}">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Notes</label>
-                        <textarea name="notes" class="form-control" rows="2"></textarea>
-                    </div>
+
+                    <div class="mt-3">@include('rendezvous.partials.choix-date')</div>
+
+                    <details class="mt-3"><summary>📝 Ajouter une note</summary><textarea name="notes" class="form-control mt-2" rows="2" aria-label="Note"></textarea></details>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                    <button type="submit" class="btn btn-primary" id="btnRdvSubmit">
-                        <i class="bx bx-check-circle me-1"></i>Créer
-                    </button>
+                    <button type="submit" class="rdv-principal bg-success m-0">✅ Enregistrer</button>
                 </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Déplacer un rendez-vous -->
+<div class="modal fade" id="modalDeplacer" tabindex="-1" aria-label="Déplacer le rendez-vous">
+    <div class="modal-dialog modal-lg modal-fullscreen-md-down">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title text-white">📅 <span id="deplacerNom"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <form id="formDeplacer" method="POST">
+                @csrf @method('PUT')
+                <div class="modal-body">@include('rendezvous.partials.choix-date')</div>
+                <div class="modal-footer"><button type="submit" class="rdv-principal bg-success m-0">✅ Enregistrer</button></div>
             </form>
         </div>
     </div>
@@ -179,113 +177,150 @@
 @endsection
 
 @php
-$clientsWithMesures = $clients->mapWithKeys(fn($c) => [
-    $c->id => $c->mesures->map(fn($m) => [
-        'id'    => $m->id,
-        'label' => ($m->type_vetement ?? 'N/A') . ($m->prix ? ' — ' . number_format($m->prix, 0) . ' FCFA' : ''),
-    ])->values()->toArray()
+$habitsParClient = $clients->mapWithKeys(fn ($c) => [
+    $c->id => $c->mesures->map(fn ($m) => [
+        'id' => $m->id,
+        'nom' => $m->modele_nom ?: ucfirst(strtolower($m->type_vetement ?? 'Habit')),
+        'type' => strtoupper($m->type_vetement ?? ''),
+        'photo' => $m->habit_photo_url ?: $m->photo_url,
+    ])->values(),
 ]);
 @endphp
 
 @push('scripts')
 <script>
-// ── Données mesures par client
-const rdvClientsData = @json($clientsWithMesures);
+(function () {
+    const qs = (s, r = document) => r.querySelector(s), tous = (s, r = document) => [...r.querySelectorAll(s)];
+    const habitsParClient = @json($habitsParClient);
 
-// ── Chargement mesures lors du changement de client
-document.getElementById('rdvClientId').addEventListener('change', function() {
-    const clientId = this.value;
-    const wrap = document.getElementById('rdvMesureWrap');
-    const sel  = document.getElementById('rdvMesureId');
-    sel.innerHTML = '<option value="">-- Aucune / Générale --</option>';
-    if (clientId && rdvClientsData[clientId]?.length) {
-        rdvClientsData[clientId].forEach(m => {
-            sel.innerHTML += `<option value="${m.id}">${m.label}</option>`;
-        });
-        wrap.style.display = '';
-    } else {
-        wrap.style.display = 'none';
+    // ── Lecture à voix haute (voix du téléphone)
+    const voix = 'speechSynthesis' in window;
+    if (!voix) document.body.classList.add('sans-voix');
+    function dire(texte, bouton) {
+        if (!voix || !texte) return;
+        speechSynthesis.cancel();
+        const m = new SpeechSynthesisUtterance(texte);
+        m.lang = 'fr-FR'; m.rate = .9;
+        if (bouton) { bouton.classList.add('parle'); m.onend = m.onerror = () => bouton.classList.remove('parle'); }
+        speechSynthesis.speak(m);
     }
-});
-
-// ── Chips type rendez-vous
-document.querySelectorAll('.rdv-type-chip').forEach(lbl => {
-    lbl.addEventListener('click', function() {
-        document.querySelectorAll('.rdv-type-chip').forEach(l => l.classList.remove('active', 'btn-primary'));
-        document.querySelectorAll('.rdv-type-chip').forEach(l => { l.classList.add('btn-outline-primary'); l.classList.remove('btn-primary'); });
-        this.classList.add('active', 'btn-primary');
-        this.classList.remove('btn-outline-primary');
+    document.addEventListener('click', e => {
+        const b = e.target.closest('[data-parler]');
+        if (b) dire(b.dataset.parler, b);
     });
-});
 
-// ── Création nouveau RDV (AJAX)
-document.getElementById('formNouveauRdv').addEventListener('submit', async function(e) {
-    e.preventDefault();
-    var btn = document.getElementById('btnRdvSubmit');
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Enregistrement...';
-    try {
-        var resp = await fetch(this.action, {
-            method: 'POST',
-            body: new FormData(this),
-            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
-        });
-        var json = await readJsonResponse(resp);
-        if (!resp.ok) throw new Error(json.message || 'Erreur lors de l\'enregistrement');
-        bootstrap.Modal.getInstance(document.getElementById('modalNouveauRdv'))?.hide();
-        if (json.receipt && window.showReceiptPopup) {
-            await window.showReceiptPopup(json.receipt);
-        }
-        window.location.reload();
-    } catch (err) {
-        swalError(err.message);
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bx bx-check-circle me-1"></i>Créer';
+    function choisir(bouton, groupe) {
+        tous('.rdv-touche.choisi', groupe).forEach(b => b.classList.remove('choisi'));
+        if (bouton) { bouton.classList.add('choisi'); dire(bouton.dataset.dire); }
     }
-});
 
-// ── Boutons "Prêt à récupérer"
-document.querySelectorAll('.btn-rdv-pret').forEach(function(btn) {
-    btn.addEventListener('click', async function() {
-        var url = this.dataset.url;
-        var self = this;
-        self.disabled = true;
-        self.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-
-        try {
-            var token = document.querySelector('meta[name="csrf-token"]')?.content || '';
-            var resp = await fetch(url, {
-                method: 'PATCH',
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': token
-                }
+    // ── Jour et heure
+    function initDate(zone) {
+        let jour = '', heure = '';
+        const jours = qs('.rdv-jours', zone), heures = qs('.rdv-heures', zone);
+        const autreJour = qs('.choix-autre-jour', zone), autreHeure = qs('.choix-autre-heure', zone);
+        function maj() {
+            // Les heures déjà passées aujourd'hui ne peuvent pas être choisies.
+            const n = new Date(), p = v => String(v).padStart(2, '0');
+            const auj = `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`, maintenant = `${p(n.getHours())}:${p(n.getMinutes())}`;
+            tous('[data-heure]', heures).forEach(b => {
+                b.disabled = jour === auj && b.dataset.heure <= maintenant;
+                if (b.disabled && b.classList.contains('choisi')) { b.classList.remove('choisi'); heure = ''; }
             });
-            var json = await readJsonResponse(resp);
-            if (!resp.ok) throw new Error(json.message || 'Erreur');
-
-            if (json.receipt && window.showReceiptPopup) {
-                // showReceiptPopup génère le ticket thermique + QR et propose l'envoi WhatsApp
-                await window.showReceiptPopup(json.receipt);
+            qs('.choix-valeur', zone).value = jour && heure ? `${jour}T${heure}` : '';
+        }
+        jours.addEventListener('click', e => { const b = e.target.closest('[data-jour]'); if (b) { choisir(b, jours); jour = b.dataset.jour; autreJour.value = ''; maj(); } });
+        heures.addEventListener('click', e => { const b = e.target.closest('[data-heure]'); if (b) { choisir(b, heures); heure = b.dataset.heure; autreHeure.value = ''; maj(); } });
+        autreJour.addEventListener('change', () => { choisir(null, jours); jour = autreJour.value; maj(); });
+        autreHeure.addEventListener('change', () => { choisir(null, heures); heure = autreHeure.value; maj(); });
+        return {
+            manque: () => !jour ? 'Touchez un jour.' : !heure ? 'Touchez une heure.' : '',
+            heure(h) {
+                choisir(null, jours); choisir(null, heures); jour = ''; autreJour.value = ''; heure = h;
+                const b = qs(`[data-heure="${h}"]`, heures);
+                if (b) { b.classList.add('choisi'); autreHeure.value = ''; } else autreHeure.value = h;
+                maj();
             }
+        };
+    }
+    const dateNouveau = initDate(qs('#modalNouveauRdv .choix-date')), dateDeplacer = initDate(qs('#modalDeplacer .choix-date'));
+    function avertir(texte) { dire(texte); swalError(texte); }
+
+    // ── Client, habit, raison
+    qs('#rdvRecherche').addEventListener('input', e => {
+        const t = e.target.value.trim().toLowerCase();
+        tous('[data-client]').forEach(b => b.classList.toggle('d-none', !b.dataset.cherche.includes(t)));
+    });
+    qs('#rdvClients').addEventListener('click', e => {
+        const b = e.target.closest('[data-client]');
+        if (!b) return;
+        choisir(b, qs('#rdvClients'));
+        qs('#rdvClientId').value = b.dataset.client;
+        qs('#rdvMesureId').value = '';
+        const habits = habitsParClient[b.dataset.client] || [], zone = qs('#rdvHabits');
+        zone.innerHTML = '';
+        habits.forEach(h => {
+            const t = document.createElement('button');
+            t.type = 'button'; t.className = 'rdv-touche'; t.dataset.mesure = h.id; t.dataset.dire = h.nom;
+            const dessin = () => Object.assign(document.createElement('span'), { textContent: { ROBE: '👗', JUPE: '👗', HOMME: '👔' }[h.type] || '🧵' });
+            if (h.photo) {
+                const img = Object.assign(new Image(), { src: h.photo, alt: '' });
+                img.onerror = () => img.replaceWith(dessin());
+                t.append(img);
+            } else t.append(dessin());
+            t.append(Object.assign(document.createElement('small'), { textContent: h.nom }));
+            zone.append(t);
+        });
+        if (habits.length === 1) { zone.firstChild.classList.add('choisi'); qs('#rdvMesureId').value = habits[0].id; }
+        qs('#rdvHabitsZone').classList.toggle('d-none', !habits.length);
+    });
+    qs('#rdvHabits').addEventListener('click', e => {
+        const b = e.target.closest('[data-mesure]');
+        if (b) { choisir(b, qs('#rdvHabits')); qs('#rdvMesureId').value = b.dataset.mesure; }
+    });
+    qs('.rdv-types').addEventListener('click', e => {
+        const b = e.target.closest('[data-type]');
+        if (b) { choisir(b, qs('.rdv-types')); qs('#rdvType').value = b.dataset.type; }
+    });
+
+    // ── Enregistrer / marquer prêt
+    async function envoyer(url, options, bouton) {
+        const libelle = bouton.innerHTML;
+        bouton.disabled = true;
+        bouton.innerHTML = '<span class="spinner-border"></span>';
+        try {
+            const resp = await fetch(url, Object.assign({}, options, { headers: Object.assign({ Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, options.headers) }));
+            const json = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(json.message || 'Erreur. Veuillez réessayer.');
+            tous('.modal.show').forEach(m => bootstrap.Modal.getInstance(m)?.hide());
+            if (json.receipt && window.showReceiptPopup) await window.showReceiptPopup(json.receipt);
             window.location.reload();
         } catch (err) {
-            swalError(err.message || 'Une erreur est survenue.');
-            self.disabled = false;
-            self.innerHTML = '<i class="bx bx-check-shield me-1"></i>Habit prêt';
+            avertir(err.message);
+            bouton.disabled = false;
+            bouton.innerHTML = libelle;
         }
-    });
-});
-
-async function readJsonResponse(resp) {
-    const text = await resp.text();
-
-    try {
-        return text ? JSON.parse(text) : {};
-    } catch (e) {
-        throw new Error(resp.ok ? 'Réponse serveur invalide.' : 'Erreur serveur. Veuillez réessayer ou vérifier les journaux.');
     }
-}
+    qs('#formNouveauRdv').addEventListener('submit', e => {
+        e.preventDefault();
+        const manque = !qs('#rdvClientId').value ? 'Touchez un client.' : dateNouveau.manque();
+        if (manque) return avertir(manque);
+        envoyer(e.target.action, { method: 'POST', body: new FormData(e.target) }, qs('[type=submit]', e.target));
+    });
+    tous('.btn-rdv-pret').forEach(b => b.addEventListener('click', () =>
+        envoyer(b.dataset.url, { method: 'PATCH', headers: { 'X-CSRF-TOKEN': qs('meta[name="csrf-token"]').content } }, b)));
+
+    // ── Déplacer
+    tous('.btn-rdv-deplacer').forEach(b => b.addEventListener('click', () => {
+        qs('#formDeplacer').action = b.dataset.url;
+        qs('#deplacerNom').textContent = b.dataset.nom;
+        dateDeplacer.heure(b.dataset.heure);
+        bootstrap.Modal.getOrCreateInstance(qs('#modalDeplacer')).show();
+    }));
+    qs('#formDeplacer').addEventListener('submit', e => {
+        const manque = dateDeplacer.manque();
+        if (manque) { e.preventDefault(); avertir(manque); }
+    });
+})();
 </script>
 @endpush

@@ -58,7 +58,8 @@
     $atelierAdresse  = $atelier?->adresse ?? '';
     $atelierTel      = $atelier?->telephone ?? '';
     $resteAPayer     = max(0, $montantTotal - $montantPaye);
-    $solde           = $montantTotal > 0 && $resteAPayer <= 0;
+    $prixADefinir   = $client->prixADefinir();
+    $solde           = !$prixADefinir && $montantTotal > 0 && $resteAPayer <= 0;
     $reference       = 'CMD-' . strtoupper(substr($client->id, 0, 8));
     $dateImp         = now()->format('d/m/Y H:i');
     $beneficiaire    = trim(($client->prenom ?? '') . ' ' . ($client->nom ?? ''));
@@ -141,15 +142,15 @@
 
     <div class="rt-div">· · · · · · · · · · · · · · · · · · · · ·</div>
 
-    <div class="rt-row"><span class="rt-label">Total des commandes</span><span class="rt-value">{{ number_format($montantTotal,0,',',' ') }} FCFA</span></div>
+    <div class="rt-row"><span class="rt-label">Total des commandes</span><span class="rt-value">{{ $prixADefinir ? 'À définir' : number_format($montantTotal,0,',',' ') . ' FCFA' }}</span></div>
     <div class="rt-row">
         <span class="rt-label" style="color:#198754">Montant payé</span>
         <span class="rt-value" style="color:#198754">{{ number_format($montantPaye,0,',',' ') }} FCFA</span>
     </div>
-    @php $colorReste = $resteAPayer > 0 ? '#dc3545' : '#198754'; @endphp
+    @php $colorReste = $prixADefinir || $resteAPayer > 0 ? '#dc3545' : '#198754'; @endphp
     <div class="rt-row" style="font-weight:700">
         <span class="rt-label" style="color:{{ $colorReste }}">Reste à payer</span>
-        <span class="rt-value" style="color:{{ $colorReste }}">{{ number_format($resteAPayer,0,',',' ') }} FCFA</span>
+        <span class="rt-value" style="color:{{ $colorReste }}">{{ $prixADefinir ? 'À définir' : number_format($resteAPayer,0,',',' ') . ' FCFA' }}</span>
     </div>
 
     <div class="rt-box">
@@ -187,17 +188,17 @@
 @push('scripts')
 <script>
 (function() {
-    var atelierNom   = '{{ addslashes($atelierNom) }}';
-    var reference    = '{{ addslashes($reference) }}';
-    var beneficiaire = '{{ addslashes($beneficiaire) }}';
-    var contact      = '{{ addslashes($client->contact ?? '') }}';
+    var atelierNom   = @json($atelierNom);
+    var reference    = @json($reference);
+    var beneficiaire = @json($beneficiaire);
+    var contact      = @json($client->contact ?? '');
     var montantPaye  = {{ (int) $montantPaye }};
     var montantTotal = {{ (int) $montantTotal }};
     var resteAPayer  = {{ (int) $resteAPayer }};
     var dateImp      = '{{ $dateImp }}';
     var mesures      = [
         @foreach($mesures as $m)
-        { modeleNom: '{{ addslashes($m->modele_nom ?? '') }}', typeVetement: '{{ addslashes($m->type_vetement ?? '') }}', prix: {{ (int)($m->prix ?? 0) }} },
+        { modeleNom: @json($m->modele_nom ?? ''), typeVetement: @json($m->type_vetement ?? ''), prix: {{ (int)($m->prix ?? 0) }} },
         @endforeach
     ];
     var paiementsHist = [
@@ -220,7 +221,7 @@
                 'Ref: ' + reference + '\n' +
                 'Client: ' + beneficiaire + '\n' +
                 'Paye: ' + montantPaye + ' FCFA\n' +
-                'Reste: ' + resteAPayer + ' FCFA\n' +
+                'Reste: ' + ({{ $prixADefinir ? 'true' : 'false' }} ? 'a definir' : resteAPayer + ' FCFA') + '\n' +
                 'Date: ' + dateImp
             );
             qr.make();
@@ -251,46 +252,11 @@
     document.getElementById('btnWhatsApp').addEventListener('click', async function() {
         if (!imgFile) await captureTicket();
 
-        var lines = [
-            '*🏭 ' + atelierNom + '*',
-            '─────────────────',
-            '🧾 *Reçu Client*',
-            'Réf : ' + reference,
-            'Date : ' + dateImp,
-            'Client : ' + beneficiaire,
-        ];
-        if (contact) lines.push('📞 ' + contact);
-        lines.push('─────────────────');
-        if (mesures.length > 0) {
-            lines.push('*Commandes :*');
-            mesures.forEach(function(m, i) {
-                var label = m.modeleNom || m.typeVetement || ('Commande ' + (i + 1));
-                lines.push('  ' + (i + 1) + '. ' + label + ' — ' + Number(m.prix||0).toLocaleString('fr-FR') + ' F');
-            });
-            lines.push('─────────────────');
-        }
-        lines.push('💰 Total : ' + fmt(montantTotal));
-        lines.push('✅ Payé : ' + fmt(montantPaye));
-        if (resteAPayer > 0) {
-            lines.push('⚠️ Reste à payer : *' + fmt(resteAPayer) + '*');
-        } else {
-            lines.push('🎉 *Compte soldé !*');
-        }
-        if (paiementsHist.length > 0) {
-            lines.push('─────────────────');
-            lines.push('*Paiements :*');
-            paiementsHist.forEach(function(p) {
-                lines.push('  ' + (p.date||'—') + ' · ' + (p.moyen||'ESPECES') + ' · ' + Number(p.montant||0).toLocaleString('fr-FR') + ' F');
-            });
-        }
-        lines.push('─────────────────');
-        lines.push('Merci de votre confiance chez *' + atelierNom + '* !');
-
         if (typeof window.receiptSendWhatsApp === 'function') {
             await window.receiptSendWhatsApp({
                 imgFile    : imgFile,
                 imgDataUrl : imgDataUrl,
-                waText     : lines.join('\n'),
+                waText     : '*' + atelierNom + '*\nBonjour ' + beneficiaire + ',\nVoici votre reçu ' + reference + '.',
                 contact    : contact,
                 reference  : reference,
                 atelierNom : atelierNom,

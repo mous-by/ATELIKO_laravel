@@ -670,7 +670,6 @@
                                     <div class="position-absolute top-0 start-0 w-100 h-100 bg-primary opacity-10" style="z-index: 0; display: none;"></div>
                                     <div class="d-flex justify-content-between align-items-start mb-2 relative z-1">
                                         <h6 class="mb-0 fw-bold text-truncate pe-2">{{ $perf->nomTailleur }}</h6>
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold">{{ $perf->satisfactionMoyenne }}%</span>
                                     </div>
                                     <div class="d-flex justify-content-between text-muted small relative z-1">
                                         <span><i class="bx bx-check text-success"></i> {{ $perf->affectationsTerminees }} terminées</span>
@@ -762,7 +761,7 @@
                     </div>
                     @if($joursAbo !== null)
                     @php
-                        $pctAbo = $abo->plan ? min(100, max(0, (int)(($joursAbo / ($abo->plan->duree_mois * 30)) * 100))) : 0;
+                        $pctAbo = ($abo->plan && $abo->plan->duree_mois > 0) ? min(100, max(0, (int)(($joursAbo / ($abo->plan->duree_mois * 30)) * 100))) : 0;
                         $barAbo = $pctAbo > 30 ? 'bg-success' : ($pctAbo > 10 ? 'bg-warning' : 'bg-danger');
                     @endphp
                     <div class="progress mb-2" style="height:6px">

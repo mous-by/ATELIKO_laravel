@@ -56,6 +56,29 @@ class Client extends Model
         );
     }
 
+    /** Vrai si au moins un vêtement n'a pas encore de prix : le total et le reste sont alors inconnus. */
+    public function prixADefinir(): bool
+    {
+        return $this->mesures->contains(fn ($m) => $m->prix === null);
+    }
+
+    /** Situation de paiement. Jamais « soldé » tant qu'un prix reste à définir. */
+    public function resumePaiement(): array
+    {
+        $totalDu = (float) $this->mesures->sum('prix');
+        $montantPaye = (float) $this->paiements->where('type_paiement', 'CLIENT')->sum('montant');
+        $resteAPayer = max(0, $totalDu - $montantPaye);
+        $prixADefinir = $this->prixADefinir();
+
+        return [
+            'totalDu' => $totalDu,
+            'montantPaye' => $montantPaye,
+            'resteAPayer' => $resteAPayer,
+            'prixADefinir' => $prixADefinir,
+            'estSolde' => $totalDu > 0 && $resteAPayer <= 0 && !$prixADefinir,
+        ];
+    }
+
     public function getMontantTotalAttribute(): float
     {
         return $this->mesures()->sum('prix');

@@ -16,7 +16,7 @@
                 @php
                     $items = [
                         'ateliers' => ['Ateliers', 'bx bx-home-alt'],
-                        'abonnement-tarifs' => ['Tarifs abonnement', 'bx bx-money'],
+                        'abonnement-tarifs' => ['Tarifs et numéros abonnement', 'bx bx-money'],
                         'utilisateurs' => ['Utilisateurs', 'bx bx-user'],
                         'assigner' => ['Assigner Permission', 'bx bx-user-pin'],
                         'liste' => ['Liste Permission', 'bx bx-list-ul'],
@@ -45,6 +45,7 @@
             @forelse($subscriptionPlans as $plan)<tr><td><strong>{{ $plan->code }}</strong></td><td><input form="planForm{{ $plan->id }}" name="libelle" class="form-control form-control-sm" value="{{ $plan->libelle }}" required></td><td><input form="planForm{{ $plan->id }}" type="number" name="duree_mois" min="0" class="form-control form-control-sm" value="{{ $plan->duree_mois }}" required></td><td><input form="planForm{{ $plan->id }}" type="number" name="prix" min="0" class="form-control form-control-sm" value="{{ $plan->prix }}" required></td><td><input form="planForm{{ $plan->id }}" name="devise" maxlength="10" class="form-control form-control-sm" value="{{ $plan->devise }}" required></td><td><div class="form-check form-switch m-0"><input form="planForm{{ $plan->id }}" type="hidden" name="actif" value="0"><input form="planForm{{ $plan->id }}" class="form-check-input" type="checkbox" name="actif" value="1" @checked($plan->actif)></div></td><td><div class="d-flex gap-2"><form id="planForm{{ $plan->id }}" action="{{ route('parametres.plans.update',$plan) }}" method="POST">@csrf @method('PUT')<button class="btn btn-sm btn-success">Enregistrer</button></form><form action="{{ route('parametres.plans.destroy',$plan) }}" method="POST" data-confirm="Supprimer le plan {{ $plan->code }} ?" data-confirm-text="Les abonnements associés à ce plan ne seront pas affectés." data-confirm-btn="Supprimer">@csrf @method('DELETE')<button type="submit" class="btn btn-sm btn-outline-danger">Supprimer</button></form></div></td></tr>@empty<tr><td colspan="7" class="text-muted text-center py-3">Aucun plan trouvé</td></tr>@endforelse
             </tbody></table></div>
         </div></div>
+        @include('parametres.partials.canaux-depot')
         @elseif($section === 'utilisateurs')
         @include('parametres.partials.utilisateurs')
         @elseif($section === 'assigner')

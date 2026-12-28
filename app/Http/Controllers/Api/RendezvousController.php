@@ -17,6 +17,7 @@ class RendezvousController extends Controller
             'dateRDV' => 'required|date',
             'typeRendezVous' => 'required|string',
         ]);
+        abort_if($request->user()->isTailleur(), 403);
 
         $user = $request->user();
         $atelierId = $request->input('atelierId', $user->atelier_id);
@@ -39,6 +40,8 @@ class RendezvousController extends Controller
 
     public function update(Request $request, $id)
     {
+        // PRET et TERMINE passent par leurs propres routes, qui contrôlent le paiement.
+        $request->validate(['statut' => 'nullable|in:PLANIFIE,CONFIRME,ANNULE', 'dateRDV' => 'nullable|date']);
         $rdv = $this->queryForUser($request)->findOrFail($id);
         $rdv->update([
             'date_rdv' => $request->dateRDV ?? $rdv->date_rdv,
@@ -134,7 +137,7 @@ class RendezvousController extends Controller
 
         if (!$paiement['estSolde']) {
             return response()->json([
-                'message' => 'Impossible de marquer prêt : le client doit encore payer ' . number_format($paiement['resteAPayer'], 0, ',', ' ') . ' FCFA.',
+                'message' => $paiement['prixADefinir'] ? "Impossible : le prix d'un habit n'est pas encore défini." : 'Impossible de marquer prêt : le client doit encore payer ' . number_format($paiement['resteAPayer'], 0, ',', ' ') . ' FCFA.',
                 'paiement' => $paiement,
             ], 422);
         }
@@ -153,7 +156,7 @@ class RendezvousController extends Controller
 
         if (!$paiement['estSolde']) {
             return response()->json([
-                'message' => 'Impossible de terminer : le client doit encore payer ' . number_format($paiement['resteAPayer'], 0, ',', ' ') . ' FCFA.',
+                'message' => $paiement['prixADefinir'] ? "Impossible : le prix d'un habit n'est pas encore défini." : 'Impossible de terminer : le client doit encore payer ' . number_format($paiement['resteAPayer'], 0, ',', ' ') . ' FCFA.',
                 'paiement' => $paiement,
             ], 422);
         }
@@ -239,23 +242,7 @@ class RendezvousController extends Controller
 
     private function resumePaiementClient(?Client $client): array
     {
-        if (!$client) {
-            return ['totalDu' => 0.0, 'montantPaye' => 0.0, 'resteAPayer' => 0.0, 'estSolde' => false];
-        }
-
-        $totalDu = $client->relationLoaded('mesures')
-            ? (float) $client->mesures->sum('prix')
-            : (float) $client->mesures()->sum('prix');
-        $montantPaye = $client->relationLoaded('paiements')
-            ? (float) $client->paiements->where('type_paiement', 'CLIENT')->sum('montant')
-            : (float) $client->paiements()->where('type_paiement', 'CLIENT')->sum('montant');
-        $resteAPayer = max(0, $totalDu - $montantPaye);
-
-        return [
-            'totalDu' => $totalDu,
-            'montantPaye' => $montantPaye,
-            'resteAPayer' => $resteAPayer,
-            'estSolde' => $totalDu > 0 && $resteAPayer <= 0,
-        ];
+        return $client?->resumePaiement()
+            ?? ['totalDu' => 0.0, 'montantPaye' => 0.0, 'resteAPayer' => 0.0, 'prixADefinir' => false, 'estSolde' => false];
     }
 }

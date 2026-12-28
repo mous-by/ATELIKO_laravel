@@ -122,21 +122,8 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Moyen de paiement *</label>
-                        <select name="mode_paiement" class="form-select" required id="selectMoyen">
-                            <option value="">-- Choisir --</option>
-                            @foreach($moyensPaiement as $code => $infos)
-                            <option value="{{ $code }}" data-numero="{{ $infos['numero'] }}" {{ old('mode_paiement') === $code ? 'selected' : '' }}>
-                                {{ $infos['label'] }}
-                            </option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    {{-- Numéro à créditer --}}
-                    <div id="infoNumero" class="alert alert-info py-2 d-none mb-3">
-                        <i class="bx bx-phone me-2"></i>
-                        Envoyez le montant au numéro : <strong id="numeroPaiement"></strong>
+                        <label class="form-label">Payer avec *</label>
+                        @include('partials.choix-canal-depot', ['prefixe' => 'abo'])
                     </div>
 
                     <div class="mb-3">
@@ -255,26 +242,3 @@
 </div>
 @endsection
 
-@push('scripts')
-<script>
-(function () {
-    const selectMoyen = document.getElementById('selectMoyen');
-    const infoBox     = document.getElementById('infoNumero');
-    const numeroPaiement = document.getElementById('numeroPaiement');
-
-    selectMoyen?.addEventListener('change', function () {
-        const opt = this.options[this.selectedIndex];
-        const num = opt.getAttribute('data-numero');
-        if (num) {
-            numeroPaiement.textContent = num;
-            infoBox.classList.remove('d-none');
-        } else {
-            infoBox.classList.add('d-none');
-        }
-    });
-
-    // Trigger on load if value already set
-    if (selectMoyen?.value) selectMoyen.dispatchEvent(new Event('change'));
-})();
-</script>
-@endpush

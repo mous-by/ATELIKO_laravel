@@ -115,6 +115,8 @@ class DashboardController extends Controller
 
     public function statistiques(Request $request, $atelierId)
     {
+        abort_if($request->user()->isTailleur(), 403);
+        $this->atelierAutorise($request->user(), $atelierId);
         $dateDebut = $request->query('dateDebut', now()->startOfMonth()->toDateString());
         $dateFin = $request->query('dateFin', now()->endOfMonth()->toDateString());
 
@@ -134,8 +136,11 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function tailleurStatistiques($tailleurId)
+    public function tailleurStatistiques(Request $request, $tailleurId)
     {
+        $user = $request->user();
+        abort_if($user->isTailleur() && $user->id !== $tailleurId, 403);
+        $this->atelierAutorise($user, Utilisateur::findOrFail($tailleurId)->atelier_id);
         $affectations = Affectation::where('tailleur_id', $tailleurId)->get();
         return response()->json([
             'total' => $affectations->count(),

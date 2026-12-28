@@ -21,23 +21,31 @@ class RendezvousWebController extends Controller
             ->where('atelier_id', $user->atelier_id)
             ->orderBy('date_rdv');
 
-        if ($request->has('statut') && $request->statut) {
+        if ($request->filled('statut')) {
             $query->where('statut', $request->statut);
         }
-        if ($request->has('filter')) {
-            match ($request->filter) {
-                'aujourd_hui' => $query->whereDate('date_rdv', now()->toDateString()),
-                'a_venir' => $query->where('date_rdv', '>=', now())->whereNotIn('statut', ['ANNULE', 'TERMINE']),
-                default => null,
-            };
-        }
 
-        $rendezvous = $query->paginate(20);
-        $clients = Client::where('atelier_id', $user->atelier_id)->with('mesures')->orderBy('nom')->get();
-        $statuts = ['PLANIFIE', 'CONFIRME', 'PRET', 'ANNULE', 'TERMINE'];
-        $types = ['LIVRAISON', 'RETOUCHE', 'ESSAYAGE', 'AUTRE'];
+        // Par défaut : tout ce qui reste à faire, retards compris.
+        $filter = $request->input('filter', 'a_faire');
+        match ($filter) {
+            'aujourd_hui' => $query->whereDate('date_rdv', now()->toDateString())->whereNotIn('statut', ['ANNULE', 'TERMINE']),
+            'a_venir' => $query->where('date_rdv', '>=', now())->whereNotIn('statut', ['ANNULE', 'TERMINE']),
+            'tous' => $query->reorder('date_rdv', 'desc'),
+            default => $query->whereNotIn('statut', ['ANNULE', 'TERMINE']),
+        };
 
-        return view('rendezvous.index', compact('rendezvous', 'clients', 'statuts', 'types'));
+        $base = Rendezvous::where('atelier_id', $user->atelier_id);
+        $compteurs = [
+            'aujourd_hui' => (clone $base)->whereDate('date_rdv', now()->toDateString())->whereNotIn('statut', ['ANNULE', 'TERMINE'])->count(),
+            'a_faire' => (clone $base)->whereNotIn('statut', ['ANNULE', 'TERMINE'])->count(),
+            'tous' => (clone $base)->count(),
+        ];
+
+        $rendezvous = $query->with('mesure')->paginate(20)->withQueryString();
+        $clients = Client::where('atelier_id', $user->atelier_id)->with('mesures')->orderBy('prenom')->get();
+        $types = ['LIVRAISON', 'ESSAYAGE', 'RETOUCHE', 'AUTRE'];
+
+        return view('rendezvous.index', compact('rendezvous', 'clients', 'types', 'filter', 'compteurs'));
     }
 
     public function store(Request $request)
@@ -45,11 +53,15 @@ class RendezvousWebController extends Controller
         $request->validate([
             'client_id'       => 'required|uuid|exists:clients,id',
             'date_rdv'        => 'required|date',
-            'type_rendezvous' => 'required|string',
-            'mesure_id'       => 'nullable|uuid|exists:mesures,id',
+            'type_rendezvous' => 'required|in:LIVRAISON,RETOUCHE,ESSAYAGE,AUTRE',
+            'mesure_id'       => 'nullable|uuid',
         ]);
 
         $user = Auth::user();
+        $client = Client::where('atelier_id', $user->atelier_id)->findOrFail($request->client_id);
+        if ($request->mesure_id) {
+            $client->mesures()->findOrFail($request->mesure_id);
+        }
         $rdv = Rendezvous::create([
             'id'              => Str::uuid(),
             'client_id'       => $request->client_id,
@@ -62,7 +74,6 @@ class RendezvousWebController extends Controller
         ]);
 
         if ($request->expectsJson()) {
-            $client = Client::findOrFail($request->client_id);
             $atelierNom = $user->atelier?->nom ?? 'Atelier';
             $dateRdv = \Carbon\Carbon::parse($request->date_rdv)->format('d/m/Y H:i');
             return response()->json([
@@ -92,14 +103,15 @@ class RendezvousWebController extends Controller
     public function update(Request $request, $id)
     {
         $user = Auth::user();
-        $rdv = Rendezvous::where('atelier_id', $user->atelier_id)->findOrFail($id);
-        $rdv->update([
-            'date_rdv' => $request->date_rdv ?? $rdv->date_rdv,
-            'type_rendezvous' => $request->type_rendezvous ?? $rdv->type_rendezvous,
-            'notes' => $request->notes,
-            'statut' => $request->statut ?? $rdv->statut,
+        // Le statut se change par changerStatut(), qui contrôle le paiement.
+        $data = $request->validate([
+            'date_rdv' => 'sometimes|required|date',
+            'type_rendezvous' => 'sometimes|required|in:LIVRAISON,RETOUCHE,ESSAYAGE,AUTRE',
+            'notes' => 'nullable|string|max:1000',
         ]);
-        return redirect()->route('rendezvous.index')->with('success', 'Rendez-vous mis à jour');
+        Rendezvous::where('atelier_id', $user->atelier_id)->findOrFail($id)->update($data);
+
+        return redirect()->back()->with('success', 'Rendez-vous mis à jour');
     }
 
     public function destroy($id)
@@ -138,8 +150,9 @@ class RendezvousWebController extends Controller
             $prenom = $client->prenom ?? '';
             $readyMessage = $isSolde
                 ? 'Votre commande est prête. Vous pouvez passer la récupérer chez ' . $atelierNom . '.'
+                : ($paiement['prixADefinir'] ? 'Votre habit est prêt. Le prix reste à définir avec ' . $atelierNom . ' avant la récupération.'
                 : 'Votre habit est prêt, mais le rendez-vous de récupération sera effectif après règlement du solde de '
-                    . number_format($paiement['resteAPayer'], 0, ',', ' ') . ' FCFA.';
+                    . number_format($paiement['resteAPayer'], 0, ',', ' ') . ' FCFA.');
             return response()->json([
                 'message' => $isSolde
                     ? 'Habit marqué comme prêt'
@@ -158,6 +171,7 @@ class RendezvousWebController extends Controller
                     'totalDu'          => $paiement['totalDu'],
                     'avancePaye'       => $paiement['montantPaye'],
                     'resteAPayer'      => $paiement['resteAPayer'],
+                    'prixADefinir'     => $paiement['prixADefinir'],
                     'atelierNom'       => $atelierNom,
                     'readyMessage'      => $readyMessage,
                     'messageMarketing' => $isSolde
@@ -185,6 +199,9 @@ class RendezvousWebController extends Controller
         if ($request->statut === 'TERMINE' && $rdv->client) {
             $paiement = $this->resumePaiementClient($rdv->client);
             if (!$paiement['estSolde']) {
+                if ($paiement['prixADefinir']) {
+                    return redirect()->back()->with('error', 'Impossible : le prix d\'un habit de ' . ($rdv->client->prenom ?? '') . ' n\'est pas encore défini.');
+                }
                 $resteAPayer = number_format($paiement['resteAPayer'], 0, ',', ' ');
                 return redirect()->back()->with(
                     'error',
@@ -199,30 +216,7 @@ class RendezvousWebController extends Controller
 
     private function resumePaiementClient(?Client $client): array
     {
-        if (!$client) {
-            return [
-                'totalDu' => 0.0,
-                'montantPaye' => 0.0,
-                'resteAPayer' => 0.0,
-                'estSolde' => false,
-            ];
-        }
-
-        $totalDu = $client->relationLoaded('mesures')
-            ? (float) $client->mesures->sum('prix')
-            : (float) $client->mesures()->sum('prix');
-
-        $montantPaye = $client->relationLoaded('paiements')
-            ? (float) $client->paiements->where('type_paiement', 'CLIENT')->sum('montant')
-            : (float) $client->paiements()->where('type_paiement', 'CLIENT')->sum('montant');
-
-        $resteAPayer = max(0, $totalDu - $montantPaye);
-
-        return [
-            'totalDu' => $totalDu,
-            'montantPaye' => $montantPaye,
-            'resteAPayer' => $resteAPayer,
-            'estSolde' => $totalDu > 0 && $resteAPayer <= 0,
-        ];
+        return $client?->resumePaiement()
+            ?? ['totalDu' => 0.0, 'montantPaye' => 0.0, 'resteAPayer' => 0.0, 'prixADefinir' => false, 'estSolde' => false];
     }
 }

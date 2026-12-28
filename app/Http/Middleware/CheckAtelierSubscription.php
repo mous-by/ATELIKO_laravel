@@ -41,6 +41,17 @@ class CheckAtelierSubscription
             return $next($request);
         }
 
+        // Application mobile : pas de redirection, une réponse claire (402 = paiement requis)
+        if ($request->is('api/*')) {
+            return response()->json([
+                'message' => $user->isProprietaire()
+                    ? "Votre abonnement est expiré. Payez l'abonnement pour continuer."
+                    : "L'abonnement de l'atelier est expiré. Contactez le propriétaire.",
+                'code' => 'SUBSCRIPTION_EXPIRED',
+                'blocked' => true,
+            ], 402);
+        }
+
         // Route exemptée → passage normal
         $currentRoute = $request->route()?->getName();
         if (in_array($currentRoute, self::ALLOWED_ROUTES, true)) {

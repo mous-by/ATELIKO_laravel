@@ -10,9 +10,8 @@ class CheckRole
     public function handle(Request $request, Closure $next, string ...$roles): mixed
     {
         $user = $request->user();
-        if (!$user || !in_array($user->role, $roles)) {
-            return response()->json(['message' => 'Accès refusé'], 403);
-        }
+        abort_if(!$user || !in_array($user->role, $roles, true), 403, 'Accès refusé');
+
         return $next($request);
     }
 }

@@ -191,7 +191,7 @@ class ClientController extends Controller
         $user = $request->user();
         $client = Client::where('atelier_id', $user->atelier_id)->findOrFail($clientId);
 
-        $data = $request->except(['photo', 'habitPhoto', 'audio']);
+        $data = $request->except(['photo', 'habitPhoto', 'audio', 'photo_path', 'habit_photo_path', 'audio_description_path']);
         $data['id'] = Str::uuid();
         $data['client_id'] = $clientId;
         $data['atelier_id'] = $user->atelier_id;
@@ -223,7 +223,7 @@ class ClientController extends Controller
         Client::where('atelier_id', $request->user()->atelier_id)->findOrFail($clientId);
         $mesure = Mesure::where('client_id', $clientId)->findOrFail($mesureId);
 
-        $data = $request->except(['photo', 'habitPhoto', 'audio']);
+        $data = $request->except(['photo', 'habitPhoto', 'audio', 'client_id', 'atelier_id', 'photo_path', 'habit_photo_path', 'audio_description_path']);
 
         if ($request->hasFile('photo')) {
             if ($mesure->photo_path) Storage::disk('public')->delete($mesure->photo_path);
@@ -252,6 +252,7 @@ class ClientController extends Controller
 
     public function getModelesByAtelier(Request $request, $atelierId)
     {
+        $this->atelierAutorise($request->user(), $atelierId);
         $query = Modele::where('atelier_id', $atelierId)->where('est_actif', true);
         if ($request->has('categorie')) {
             $query->where('categorie', $request->categorie);
@@ -259,8 +260,9 @@ class ClientController extends Controller
         return response()->json($query->get()->map(fn($m) => $this->formatModeleList($m)));
     }
 
-    public function getModeleDetail($modeleId, $atelierId)
+    public function getModeleDetail(Request $request, $modeleId, $atelierId)
     {
+        $this->atelierAutorise($request->user(), $atelierId);
         $modele = Modele::where('atelier_id', $atelierId)->findOrFail($modeleId);
         return response()->json($this->formatModeleDetail($modele));
     }
@@ -309,7 +311,8 @@ class ClientController extends Controller
             'montantPaye' => $montantPaye,
             'montantRestant' => $montantRestant,
             'resteAPayer' => $montantRestant,
-            'statutPaiement' => $montantTotal > 0 && $montantRestant <= 0 ? 'PAYE' : ($montantPaye > 0 ? 'PARTIEL' : 'EN_ATTENTE'),
+            'prixADefinir' => $c->prixADefinir(),
+            'statutPaiement' => $montantTotal > 0 && $montantRestant <= 0 && !$c->prixADefinir() ? 'PAYE' : ($montantPaye > 0 ? 'PARTIEL' : 'EN_ATTENTE'),
         ];
 
         if ($c->relationLoaded('mesures')) {
@@ -456,10 +459,11 @@ class ClientController extends Controller
             'avancePaye' => $montantPaye,
             'montantRestant' => $reste,
             'resteAPayer' => $reste,
+            'prixADefinir' => $client->prixADefinir(),
             'nbModeles' => $client->mesures->count(),
             'nombreModeles' => $client->mesures->count(),
             'atelierNom' => $client->atelier?->nom,
-            'statut' => $montantTotal > 0 && $reste <= 0 ? 'SOLDE' : 'EN_ATTENTE',
+            'statut' => $montantTotal > 0 && $reste <= 0 && !$client->prixADefinir() ? 'SOLDE' : 'EN_ATTENTE',
         ];
     }
 

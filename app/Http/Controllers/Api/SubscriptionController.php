@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AbonnementAtelier;
 use App\Models\AbonnementPaiement;
 use App\Models\AbonnementPlan;
+use App\Models\CanalDepot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -26,6 +27,18 @@ class SubscriptionController extends Controller
         // Plans self-service (réabonnement client) : on exclut les plans à vie (duree_mois = 0,
         // ex: ACHAT), attribués par le SuperAdmin uniquement.
         return response()->json(AbonnementPlan::where('actif', true)->where('duree_mois', '>', 0)->orderBy('duree_mois')->get()->map(fn ($p) => $this->formatPlan($p)));
+    }
+
+    /** Numéros et codes QR sur lesquels payer l'abonnement. */
+    public function canaux()
+    {
+        return response()->json(CanalDepot::actifs()->map(fn ($c) => [
+            'code' => $c->canal,
+            'libelle' => $c->libelle,
+            'type' => $c->type,
+            'valeur' => $c->valeur,
+            'qrUrl' => $c->qr_url,
+        ]));
     }
 
     public function payments(Request $request)
@@ -51,7 +64,7 @@ class SubscriptionController extends Controller
 
         $request->validate([
             'plan_code' => 'required|string|exists:abonnement_plan,code',
-            'mode_paiement' => 'required|in:ORANGE_MONEY,WAVE,MOBICASH',
+            'mode_paiement' => CanalDepot::regleMode(),
             'preuve' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ]);
 

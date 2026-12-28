@@ -22,10 +22,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->web(append: [
+            \App\Http\Middleware\EnsureUserIsActive::class,
             \App\Http\Middleware\UpdateLastSeen::class,
+            \App\Http\Middleware\RejectUnsafeUploads::class,
         ]);
+        $middleware->api(append: [\App\Http\Middleware\RejectUnsafeUploads::class]);
 
         $middleware->alias([
+            'actif'        => \App\Http\Middleware\EnsureUserIsActive::class,
             'role'         => \App\Http\Middleware\CheckRole::class,
             'subscription' => \App\Http\Middleware\CheckAtelierSubscription::class,
         ]);

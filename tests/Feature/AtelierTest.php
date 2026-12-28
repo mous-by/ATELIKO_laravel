@@ -343,4 +343,17 @@ class AtelierTest extends TestCase
         $this->actingAs($this->user($a, 'PROPRIETAIRE'))->get('/dashboard')->assertOk()
             ->assertSee('Performance des tailleurs')->assertSee('1 terminées')->assertDontSee('bg-primary-subtle text-primary border', false);
     }
+
+    public function test_version_pour_le_rechargement_automatique(): void
+    {
+        $prop = $this->user($this->atelier(), 'PROPRIETAIRE');
+        $v = \App\Support\VersionApp::actuelle();
+        $r = $this->actingAs($prop)->getJson('/version')->assertOk()->assertExactJson(['version' => $v]);
+        $this->assertEmpty($r->headers->getCookies());
+        $this->assertNull($prop->fresh()->last_seen_at);
+
+        $this->get('/dashboard')->assertOk()->assertSee($v);
+        $this->post('/logout');
+        $this->get('/login')->assertOk()->assertSee($v);
+    }
 }

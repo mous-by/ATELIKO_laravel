@@ -23,6 +23,11 @@ Route::get('/login', [AuthWebController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthWebController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthWebController::class, 'logout'])->name('logout');
 
+// Version installée, lue par les pages ouvertes pour se recharger seules après une mise à jour.
+// Hors groupe web : ni session, ni « vu en ligne » pour une simple vérification.
+Route::get('/version', fn () => response()->json(['version' => \App\Support\VersionApp::actuelle()])
+    ->header('Cache-Control', 'no-store'))->withoutMiddleware('web')->name('version');
+
 // Paiement d'abonnement depuis la page de login (sans session auth)
 Route::post('/abonnement/paiement-bloque', [AbonnementWebController::class, 'storeFromLogin'])->name('abonnement.paiement.blocked');
 

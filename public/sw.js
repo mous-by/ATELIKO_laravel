@@ -1,4 +1,4 @@
-const ATELIKO_CACHE = 'ateliko-shell-v3';
+const ATELIKO_CACHE = 'ateliko-shell-v4';
 const SHELL_ASSETS = [
     '/',
     '/manifest.json',
@@ -37,8 +37,11 @@ self.addEventListener('fetch', event => {
     const url = new URL(event.request.url);
     if (url.pathname.includes('/storage/')) return;
 
+    // CSS, JS et images du site : toujours vérifier auprès du serveur s'il existe une version plus récente.
+    const verifier = url.origin === self.location.origin && event.request.mode !== 'navigate' && event.request.cache === 'default';
+
     event.respondWith(
-        fetch(event.request).catch(() =>
+        fetch(event.request, verifier ? { cache: 'no-cache' } : undefined).catch(() =>
             caches.match(event.request).then(r => r || new Response('', { status: 503 }))
         )
     );

@@ -744,5 +744,6 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.camera-widget').forEach(initCameraWidget);
 })();
 </script>
+@include('partials.mise-a-jour')
 </body>
 </html>

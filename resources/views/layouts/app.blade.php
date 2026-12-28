@@ -1422,5 +1422,6 @@
 </script>
 @stack('scripts')
 @yield('scripts')
+@include('partials.mise-a-jour')
 </body>
 </html>

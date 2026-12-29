@@ -1422,6 +1422,7 @@
 </script>
 @stack('scripts')
 @yield('scripts')
+@include('partials.montants-proteges')
 @include('partials.mise-a-jour')
 </body>
 </html>

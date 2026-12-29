@@ -50,7 +50,7 @@ html.dark-theme .aff-panel,html.dark-theme .client-card-sel,html.dark-theme .aff
                     </label>
                     <label class="aff-field">
                         <span>Prix tailleur</span>
-                        <input type="number" name="prix_tailleur" id="prixTailleur" class="form-control" min="0" step="500" placeholder="0">
+                        <input type="number" name="prix_tailleur" id="prixTailleur" class="form-control" min="0" placeholder="0">
                     </label>
                     <label class="aff-field">
                         <span>Date limite</span>

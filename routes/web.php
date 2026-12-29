@@ -119,6 +119,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
         Route::post('/rapide-video', [ModeleWebController::class, 'quickStoreVideos'])->name('quick-store-videos');
         Route::get('/{id}', [ModeleWebController::class, 'show'])->name('show');
         Route::get('/{id}/modifier', [ModeleWebController::class, 'edit'])->name('edit');
+        Route::patch('/{id}/classer', [ModeleWebController::class, 'classer'])->name('classer');
         Route::put('/{id}', [ModeleWebController::class, 'update'])->name('update');
         Route::delete('/{id}', [ModeleWebController::class, 'destroy'])->name('destroy');
     });

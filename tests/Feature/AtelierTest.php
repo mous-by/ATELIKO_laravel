@@ -384,4 +384,37 @@ class AtelierTest extends TestCase
             $this->get($url)->assertOk()->assertSee('(LSS)')->assertSee('(LP / LS)')->assertSee('(F / H)');
         }
     }
+
+    public function test_album_range_femme_et_homme(): void
+    {
+        Storage::fake('public');
+        $a = $this->atelier();
+        $photo = fn (string $cat, ?Atelier $at = null) => \App\Models\Modele::create(['nom' => '', 'categorie' => $cat, 'est_actif' => true, 'atelier_id' => ($at ?? $a)->id, 'date_creation' => now()]);
+        $voit = fn (string $rayon) => $this->get('/modeles?rayon=' . $rayon)->assertOk()->viewData('modeles')->pluck('id')->sort()->values()->all();
+        $trie = fn (...$m) => collect($m)->pluck('id')->sort()->values()->all();
+        [$robe, $homme, $vrac, $ailleurs] = [$photo('ROBE'), $photo('HOMME'), $photo('AUTRE'), $photo('AUTRE', $this->atelier('B'))];
+        $this->actingAs($this->user($a, 'PROPRIETAIRE'));
+
+        $this->assertSame($trie($robe), $voit('femme'));
+        $this->assertSame($trie($homme), $voit('homme'));
+        $this->assertSame($trie($vrac), $voit('a_classer'));
+        $this->assertSame($trie($robe, $homme, $vrac), $voit('tous'));
+        $this->assertSame($trie($robe, $homme, $vrac), $voit('inconnu'));
+
+        // Ranger une ancienne photo ; une robe garde sa catégorie ; pas celle d'un autre atelier.
+        $this->patchJson("/modeles/$vrac->id/classer", ['categorie' => 'FEMME'])->assertOk();
+        $this->patchJson("/modeles/$robe->id/classer", ['categorie' => 'FEMME'])->assertOk();
+        $this->assertSame($trie($robe, $vrac), $voit('femme'));
+        $this->assertSame('ROBE', $robe->fresh()->categorie);
+        $this->patchJson("/modeles/$vrac->id/classer", ['categorie' => 'X'])->assertStatus(422);
+        $this->patchJson("/modeles/$ailleurs->id/classer", ['categorie' => 'HOMME'])->assertNotFound();
+
+        // Ajout direct dans un rayon.
+        $this->postJson('/modeles/rapide', ['categorie' => 'HOMME', 'photos' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')]])->assertOk();
+        $this->assertCount(3, $voit('homme'));
+        $this->postJson('/modeles/rapide', ['categorie' => 'HOMME', 'photos' => [UploadedFile::fake()->image('c.jpg')->size(11000)]])->assertStatus(422);
+        $this->get('/modeles?rayon=homme&page=9')->assertRedirect();
+
+        $this->actingAs($this->user($a, 'TAILLEUR'))->patchJson("/modeles/$vrac->id/classer", ['categorie' => 'HOMME'])->assertForbidden();
+    }
 }

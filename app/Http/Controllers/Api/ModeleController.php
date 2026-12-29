@@ -14,7 +14,7 @@ class ModeleController extends Controller
     {
         $request->validate([
             'nom' => 'required|string',
-            'categorie' => 'required|in:ROBE,JUPE,HOMME,ENFANT,AUTRE',
+            'categorie' => 'required|in:' . implode(',', Modele::CATEGORIES),
             'atelier_id' => 'required|uuid|exists:ateliers,id',
         ]);
         $this->autoriserModele($request->atelier_id, true);
@@ -61,6 +61,7 @@ class ModeleController extends Controller
     {
         $this->autoriserModele($atelierId, true);
         $modele = Modele::where('atelier_id', $atelierId)->findOrFail($id);
+        $request->validate(['categorie' => 'sometimes|required|in:' . implode(',', Modele::CATEGORIES)]);
 
         $modele->fill($request->only(['nom', 'description', 'prix', 'categorie']));
         $modele->date_modification = now();

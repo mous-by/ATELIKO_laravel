@@ -20,6 +20,16 @@ class Modele extends Model
         'categorie', 'est_actif', 'atelier_id', 'date_creation', 'date_modification',
     ];
 
+    public const CATEGORIES = ['FEMME', 'ROBE', 'JUPE', 'HOMME', 'ENFANT', 'AUTRE'];
+
+    /** Rayons de l'album : une robe ou une jupe est rangée chez les femmes. */
+    public const RAYONS = [
+        'femme'    => ['FEMME', 'ROBE', 'JUPE'],
+        'homme'    => ['HOMME'],
+        'enfant'   => ['ENFANT'],
+        'a_classer' => ['AUTRE'],
+    ];
+
     protected $casts = [
         'est_actif' => 'boolean',
         'prix' => 'float',

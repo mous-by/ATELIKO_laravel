@@ -23,6 +23,24 @@
 .quick-thumb-remove{position:absolute;top:3px;right:3px;background:rgba(0,0,0,.55);border:none;border-radius:50%;width:20px;height:20px;color:#fff;font-size:12px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 html.dark-theme .quick-drop{background:#2a2d3e;border-color:#3a3d50}
 html.dark-theme .quick-drop:hover,html.dark-theme .quick-drop.drag-over{background:rgba(13,110,253,.12);border-color:#0d6efd}
+
+/* ── Rayons Femme / Homme ── */
+.album-rayons{display:flex;flex-wrap:wrap;gap:10px}
+.album-rayon{flex:1 1 90px;border:3px solid transparent;border-radius:16px;padding:8px 4px;text-align:center;background:#fff;color:#212529;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.album-rayon span{display:block;font-size:2rem;line-height:1.2}
+.album-rayon b{font-size:1.15rem}
+.album-rayon.actif{border-color:#0d6efd;background:#e7f1ff;color:#084298}
+.album-choix{flex:1 1 110px;border:3px solid transparent;border-radius:14px;padding:8px;font-size:1.15rem;font-weight:800}
+.album-choix span{display:block;font-size:2rem;line-height:1.2}
+.album-ranger{display:flex;gap:8px;padding:8px}
+.album-ranger .album-choix{flex:1;padding:6px 2px;font-size:.95rem;opacity:.55}
+.album-ranger .album-choix span{display:inline;font-size:1.35rem;margin-right:4px}
+.album-ranger .album-choix.choisi{opacity:1;border-color:#198754}
+.album-choix.femme{background:#fde2ef;color:#8a1550}
+.album-choix.homme{background:#dbeafe;color:#123f86}
+.album-choix:disabled{opacity:.4}
+html.dark-theme .album-rayon{background:#1f2230;color:#e4e5e6}
+html.dark-theme .album-rayon.actif{background:#17315c;color:#fff}
 </style>
 @endpush
 
@@ -55,9 +73,9 @@ html.dark-theme .quick-drop:hover,html.dark-theme .quick-drop.drag-over{backgrou
                 <div id="quickPreviewArea" class="d-none mt-3">
                     <div class="quick-thumb-grid" id="quickThumbGrid"></div>
                     <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
-                        <button id="quickSubmitBtn" class="btn btn-primary btn-sm">
-                            <i class="bx bx-upload me-1"></i>Enregistrer <span id="quickCount">0</span> photo(s)
-                        </button>
+                        <div class="w-100 fw-bold fs-5">C'est pour qui ? <span class="text-muted fs-6">(<span id="quickCount">0</span> photo(s))</span></div>
+                        <button type="button" class="album-choix femme" id="quickFemme" data-categorie="FEMME"><span>👩</span>Femme</button>
+                        <button type="button" class="album-choix homme" id="quickHomme" data-categorie="HOMME"><span>👨</span>Homme</button>
                         <button id="quickCancelBtn" type="button" class="btn btn-outline-secondary btn-sm">Annuler</button>
                         <span id="quickSpinner" class="d-none text-muted small">
                             <span class="spinner-border spinner-border-sm me-1"></span>Envoi…
@@ -81,9 +99,9 @@ html.dark-theme .quick-drop:hover,html.dark-theme .quick-drop.drag-over{backgrou
                 <div id="quickVideoPreviewArea" class="d-none mt-3">
                     <div class="quick-thumb-grid" id="quickVideoThumbGrid"></div>
                     <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
-                        <button id="quickVideoSubmitBtn" class="btn btn-danger btn-sm">
-                            <i class="bx bx-upload me-1"></i>Enregistrer <span id="quickVideoCount">0</span> vidéo(s)
-                        </button>
+                        <div class="w-100 fw-bold fs-5">C'est pour qui ? <span class="text-muted fs-6">(<span id="quickVideoCount">0</span> vidéo(s))</span></div>
+                        <button type="button" class="album-choix femme" id="quickVideoFemme" data-categorie="FEMME"><span>👩</span>Femme</button>
+                        <button type="button" class="album-choix homme" id="quickVideoHomme" data-categorie="HOMME"><span>👨</span>Homme</button>
                         <button id="quickVideoCancelBtn" type="button" class="btn btn-outline-secondary btn-sm">Annuler</button>
                         <span id="quickVideoSpinner" class="d-none text-muted small">
                             <span class="spinner-border spinner-border-sm me-1"></span>Envoi…
@@ -93,6 +111,19 @@ html.dark-theme .quick-drop:hover,html.dark-theme .quick-drop.drag-over{backgrou
             </div>
         </div>
     </div>
+</div>
+
+{{-- ── Rayons ── --}}
+@php
+    $rayons = ['femme' => ['👩', 'Femme'], 'homme' => ['👨', 'Homme'], 'enfant' => ['👶', 'Enfant'], 'a_classer' => ['❓', 'À ranger'], 'tous' => ['📚', 'Tous']];
+@endphp
+<div class="album-rayons mb-3">
+    @foreach($rayons as $cle => [$emoji, $libelle])
+    @continue(in_array($cle, ['enfant', 'a_classer']) && !$compteurs[$cle] && $rayon !== $cle)
+    <a href="{{ route('modeles.index', $cle === 'tous' ? [] : ['rayon' => $cle]) }}" class="album-rayon {{ $rayon === $cle ? 'actif' : '' }}" @if($rayon === $cle) aria-current="page" @endif>
+        <span>{{ $emoji }}</span>{{ $libelle }} <b data-compteur="{{ $cle }}">{{ $compteurs[$cle] }}</b>
+    </a>
+    @endforeach
 </div>
 
 {{-- ── Grille modèles ── --}}
@@ -148,14 +179,19 @@ html.dark-theme .quick-drop:hover,html.dark-theme .quick-drop.drag-over{backgrou
                     </div>
                     @endif
                 </div>
-
+                <div class="album-ranger" data-url="{{ route('modeles.classer', $modele->id) }}">
+                    @foreach(['FEMME' => ['👩', 'Femme', 'femme'], 'HOMME' => ['👨', 'Homme', 'homme']] as $valeur => [$emoji, $libelle, $cle])
+                    @php $choisi = in_array($modele->categorie, \App\Models\Modele::RAYONS[$cle], true); @endphp
+                    <button type="button" class="album-choix {{ $cle }} {{ $choisi ? 'choisi' : '' }}" data-ranger="{{ $valeur }}" aria-pressed="{{ $choisi ? 'true' : 'false' }}"><span>{{ $emoji }}</span>{{ $libelle }}</button>
+                    @endforeach
+                </div>
             </div>
         </div>
     </div>
     @empty
     <div class="col-12 text-center py-5">
         <i class="bx bx-image-add bx-lg text-muted mb-3"></i>
-        <h5 class="text-muted">Aucun modèle — glissez vos premières photos ci-dessus</h5>
+        <h5 class="text-muted">{{ $rayon === 'tous' ? 'Aucun modèle — ajoutez vos premières photos ci-dessus' : 'Rien ici pour le moment' }}</h5>
     </div>
     @endforelse
 </div>
@@ -168,13 +204,13 @@ html.dark-theme .quick-drop:hover,html.dark-theme .quick-drop.drag-over{backgrou
 <script>
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
 
-function makeUploadZone({ inputId, dropId, previewAreaId, thumbGridId, countId, submitId, cancelId, spinnerId, fileKey, accept, uploadUrl, isVideo }) {
+function makeUploadZone({ inputId, dropId, previewAreaId, thumbGridId, countId, submitIds, cancelId, spinnerId, fileKey, accept, uploadUrl, isVideo }) {
     const input     = document.getElementById(inputId);
     const drop      = document.getElementById(dropId);
     const preview   = document.getElementById(previewAreaId);
     const thumbGrid = document.getElementById(thumbGridId);
     const countEl   = document.getElementById(countId);
-    const submitBtn = document.getElementById(submitId);
+    const submitBtns = submitIds.map(id => document.getElementById(id));
     const cancelBtn = document.getElementById(cancelId);
     const spinner   = document.getElementById(spinnerId);
     let files = [];
@@ -220,30 +256,35 @@ function makeUploadZone({ inputId, dropId, previewAreaId, thumbGridId, countId, 
     drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag-over'); add(e.dataTransfer.files); });
     cancelBtn.addEventListener('click', () => { files = []; render(); });
 
-    submitBtn.addEventListener('click', async () => {
+    submitBtns.forEach(btn => btn.addEventListener('click', async () => {
         if (!files.length) return;
-        submitBtn.disabled = cancelBtn.disabled = true;
+        [...submitBtns, cancelBtn].forEach(b => b.disabled = true);
         spinner.classList.remove('d-none');
         const fd = new FormData();
         files.forEach(f => fd.append(fileKey, f));
         fd.append('_token', csrf);
+        fd.append('categorie', btn.dataset.categorie);
         try {
-            const res = await fetch(uploadUrl, { method: 'POST', body: fd });
-            if (!res.ok) throw new Error();
+            const res = await fetch(uploadUrl, { method: 'POST', body: fd, headers: { Accept: 'application/json' } });
+            if (!res.ok) {
+                const d = await res.json().catch(() => ({}));
+                throw new Error(res.status === 413 ? 'Fichiers trop lourds. Envoyez-en moins à la fois.' : Object.values(d.errors || {}).flat()[0] || (res.status === 422 ? d.message : ''));
+            }
             files = []; render();
-            window.location.reload();
-        } catch {
-            alert('Erreur lors de l\'envoi. Réessayez.');
-            submitBtn.disabled = cancelBtn.disabled = false;
+            // Ouvrir le rayon où les photos viennent d'être rangées.
+            window.location.href = @json(route('modeles.index')) + '?rayon=' + btn.dataset.categorie.toLowerCase();
+        } catch (e) {
+            Swal.fire('Erreur', (e instanceof TypeError ? '' : e.message) || 'Les fichiers n\'ont pas été envoyés. Réessayez.', 'error');
+            [...submitBtns, cancelBtn].forEach(b => b.disabled = false);
             spinner.classList.add('d-none');
         }
-    });
+    }));
 }
 
 makeUploadZone({
     inputId: 'quickInput', dropId: 'quickDrop',
     previewAreaId: 'quickPreviewArea', thumbGridId: 'quickThumbGrid',
-    countId: 'quickCount', submitId: 'quickSubmitBtn',
+    countId: 'quickCount', submitIds: ['quickFemme', 'quickHomme'],
     cancelId: 'quickCancelBtn', spinnerId: 'quickSpinner',
     fileKey: 'photos[]', accept: 'image/*',
     uploadUrl: @json(route('modeles.quick-store')),
@@ -253,11 +294,31 @@ makeUploadZone({
 makeUploadZone({
     inputId: 'quickVideoInput', dropId: 'quickVideoDrop',
     previewAreaId: 'quickVideoPreviewArea', thumbGridId: 'quickVideoThumbGrid',
-    countId: 'quickVideoCount', submitId: 'quickVideoSubmitBtn',
+    countId: 'quickVideoCount', submitIds: ['quickVideoFemme', 'quickVideoHomme'],
     cancelId: 'quickVideoCancelBtn', spinnerId: 'quickVideoSpinner',
     fileKey: 'videos[]', accept: 'video/*',
     uploadUrl: @json(route('modeles.quick-store-videos')),
     isVideo: true,
 });
+
+// Ranger une photo déjà enregistrée : un seul appui sur Femme ou Homme.
+document.querySelectorAll('[data-ranger]').forEach(btn => btn.addEventListener('click', async () => {
+    if (btn.classList.contains('choisi')) return;
+    const zone = btn.closest('.album-ranger'), boutons = [...zone.querySelectorAll('[data-ranger]')];
+    boutons.forEach(b => b.disabled = true);
+    try {
+        const res = await fetch(zone.dataset.url, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+            body: JSON.stringify({ categorie: btn.dataset.ranger }),
+        });
+        if (!res.ok) throw new Error();
+        // Les autres rayons et leurs nombres changent : on réaffiche la page au même endroit.
+        window.location.reload();
+    } catch {
+        boutons.forEach(b => b.disabled = false);
+        Swal.fire('Erreur', 'La photo n\'a pas été rangée. Réessayez.', 'error');
+    }
+}));
 </script>
 @endpush

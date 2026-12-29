@@ -16,16 +16,39 @@ class ModeleWebController extends Controller
         $user = Auth::user();
         $query = Modele::where('atelier_id', $user->atelier_id)->orderBy('date_creation', 'desc');
 
-        if ($request->has('categorie') && $request->categorie) {
-            $query->where('categorie', $request->categorie);
+        $parCategorie = Modele::where('atelier_id', $user->atelier_id)
+            ->selectRaw('categorie, count(*) as nb')->groupBy('categorie')->pluck('nb', 'categorie');
+        $compteurs = array_map(fn ($categories) => (int) $parCategorie->only($categories)->sum(), Modele::RAYONS);
+        $compteurs['tous'] = (int) $parCategorie->sum();
+
+        $rayon = array_key_exists((string) $request->query('rayon'), Modele::RAYONS) ? $request->query('rayon') : 'tous';
+        if ($rayon !== 'tous') {
+            $query->whereIn('categorie', Modele::RAYONS[$rayon]);
         }
         if ($request->has('search') && $request->search) {
             $query->where('nom', 'like', '%' . $request->search . '%');
         }
 
-        $modeles = $query->withCount('mesures')->paginate(16);
-        $categories = ['ROBE', 'JUPE', 'HOMME', 'ENFANT', 'AUTRE'];
-        return view('modeles.index', compact('modeles', 'categories'));
+        $modeles = $query->withCount('mesures')->paginate(16)->withQueryString();
+        // Dernière photo de la page rangée ailleurs : revenir à une page qui en contient.
+        if ($modeles->isEmpty() && $modeles->currentPage() > 1) {
+            return redirect($modeles->url($modeles->lastPage()));
+        }
+        return view('modeles.index', compact('modeles', 'rayon', 'compteurs'));
+    }
+
+    /** Range une photo ou une vidéo chez les femmes ou chez les hommes. */
+    public function classer(Request $request, $id)
+    {
+        $request->validate(['categorie' => 'required|in:FEMME,HOMME']);
+        $modele = Modele::where('atelier_id', Auth::user()->atelier_id)->findOrFail($id);
+
+        // Une robe ou une jupe est déjà chez les femmes : on garde sa catégorie précise.
+        if (!in_array($modele->categorie, Modele::RAYONS[strtolower($request->categorie)], true)) {
+            $modele->update(['categorie' => $request->categorie, 'date_modification' => now()]);
+        }
+
+        return response()->json(['message' => 'Rangé']);
     }
 
     public function quickStore(Request $request)
@@ -33,6 +56,7 @@ class ModeleWebController extends Controller
         $request->validate([
             'photos'   => 'required|array|min:1|max:30',
             'photos.*' => 'required|image|max:10240',
+            'categorie' => 'nullable|in:FEMME,HOMME',
         ]);
 
         $user  = Auth::user();
@@ -41,7 +65,7 @@ class ModeleWebController extends Controller
             Modele::create([
                 'id'             => Str::uuid(),
                 'nom'            => '',
-                'categorie'      => 'AUTRE',
+                'categorie'      => $request->input('categorie') ?: 'AUTRE',
                 'est_actif'      => true,
                 'atelier_id'     => $user->atelier_id,
                 'date_creation'  => now(),
@@ -58,6 +82,7 @@ class ModeleWebController extends Controller
         $request->validate([
             'videos'   => 'required|array|min:1|max:10',
             'videos.*' => 'required|file|mimetypes:video/mp4,video/quicktime,video/x-msvideo,video/webm|max:102400',
+            'categorie' => 'nullable|in:FEMME,HOMME',
         ]);
 
         $user  = Auth::user();
@@ -66,7 +91,7 @@ class ModeleWebController extends Controller
             Modele::create([
                 'id'            => Str::uuid(),
                 'nom'           => '',
-                'categorie'     => 'AUTRE',
+                'categorie'     => $request->input('categorie') ?: 'AUTRE',
                 'est_actif'     => true,
                 'atelier_id'    => $user->atelier_id,
                 'date_creation' => now(),
@@ -87,13 +112,14 @@ class ModeleWebController extends Controller
     public function edit($id)
     {
         $modele = Modele::where('atelier_id', Auth::user()->atelier_id)->findOrFail($id);
-        $categories = ['ROBE', 'JUPE', 'HOMME', 'ENFANT', 'AUTRE'];
+        $categories = Modele::CATEGORIES;
         return view('modeles.edit', compact('modele', 'categories'));
     }
 
     public function update(Request $request, $id)
     {
         $modele = Modele::where('atelier_id', Auth::user()->atelier_id)->findOrFail($id);
+        $request->validate(['categorie' => 'sometimes|required|in:' . implode(',', Modele::CATEGORIES)]);
 
         $modele->fill($request->only(['nom', 'description', 'prix', 'categorie']));
         $modele->date_modification = now();

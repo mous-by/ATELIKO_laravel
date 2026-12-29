@@ -356,4 +356,32 @@ class AtelierTest extends TestCase
         $this->post('/logout');
         $this->get('/login')->assertOk()->assertSee($v);
     }
+
+    public function test_mesure_longueur_sous_les_seins(): void
+    {
+        $a = $this->atelier();
+        $prop = $this->user($a, 'PROPRIETAIRE');
+        $this->actingAs($prop);
+
+        // Saisie à l'ajout du client, avec double mesure, pour robe et jupe.
+        $envoi = $this->commande(['10000', '5000'], 0);
+        $envoi['sexe'] = 'Femme';
+        $envoi['mesures_json'] = json_encode([
+            ['typeVetement' => 'ROBE', 'prix' => '10000', 'selectedModelId' => '', 'robe_fesse' => '100', 'robe_longueur_poitrine' => '26', 'robe_longueur_sous_seins' => '33,5 | 34'],
+            ['typeVetement' => 'JUPE', 'prix' => '5000', 'selectedModelId' => '', 'jupe_longueur_sous_seins' => '31'],
+        ]);
+        $this->postJson('/clients', $envoi)->assertOk();
+        $robe = Mesure::where('type_vetement', 'ROBE')->firstOrFail();
+        $this->assertSame(['100', '26', '33.5 | 34'], [$robe->fesse, $robe->longueur_poitrine, $robe->longueur_sous_seins]);
+        $this->assertSame('31', Mesure::where('type_vetement', 'JUPE')->value('longueur_sous_seins'));
+
+        // Modification puis lecture par l'application mobile.
+        $this->putJson("/clients/$robe->client_id/mesures/$robe->id", ['longueur_sous_seins' => '35'])->assertOk();
+        $this->actingAs($prop, 'sanctum')->getJson("/api/clients/$robe->client_id/mesures")->assertOk()->assertSee('"longueurSousSeins":"35"', false);
+
+        $this->get('/clients/nouveau')->assertOk()->assertSee('LSS')->assertSee('LP / LS')->assertSee('F / H');
+        foreach (['/clients', "/clients/$robe->client_id", '/mesures/nouveau'] as $url) {
+            $this->get($url)->assertOk()->assertSee('(LSS)')->assertSee('(LP / LS)')->assertSee('(F / H)');
+        }
+    }
 }

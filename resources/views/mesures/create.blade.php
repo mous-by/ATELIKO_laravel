@@ -238,8 +238,8 @@
         <div class="row g-3">
             @foreach([
                 ['robe_epaule','Épaule'],['robe_manche','Manche'],['robe_poitrine','Poitrine'],
-                ['robe_taille','Taille'],['robe_longueur','Longueur'],['robe_fesse','Fesse'],
-                ['robe_tour_manche','Tour manche'],['robe_longueur_poitrine','Long. poitrine'],
+                ['robe_taille','Taille'],['robe_longueur','Longueur'],['robe_fesse','Fesse ou Hanche (F / H)'],
+                ['robe_tour_manche','Tour manche'],['robe_longueur_poitrine','Long. poitrine ou seins (LP / LS)'],['robe_longueur_sous_seins','Long. sous les seins (LSS)'],
                 ['robe_longueur_taille','Long. taille'],['robe_longueur_fesse','Long. fesse'],
             ] as [$field,$label])
             <div class="col-6 col-md-4 col-lg-3">
@@ -268,8 +268,8 @@
             @foreach([
                 ['jupe_epaule','Épaule'],['jupe_manche','Manche'],['jupe_poitrine','Poitrine'],
                 ['jupe_taille','Taille'],['jupe_longueur','Longueur'],['jupe_longueur_jupe','Long. jupe'],
-                ['jupe_ceinture','Ceinture'],['jupe_fesse','Fesse'],['jupe_tour_manche','Tour manche'],
-                ['jupe_longueur_poitrine','Long. poitrine'],['jupe_longueur_taille','Long. taille'],
+                ['jupe_ceinture','Ceinture'],['jupe_fesse','Fesse ou Hanche (F / H)'],['jupe_tour_manche','Tour manche'],
+                ['jupe_longueur_poitrine','Long. poitrine ou seins (LP / LS)'],['jupe_longueur_sous_seins','Long. sous les seins (LSS)'],['jupe_longueur_taille','Long. taille'],
                 ['jupe_longueur_fesse','Long. fesse'],
             ] as [$field,$label])
             <div class="col-6 col-md-4 col-lg-3">

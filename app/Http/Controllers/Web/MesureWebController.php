@@ -95,12 +95,12 @@ class MesureWebController extends Controller
         if ($typeVetement === 'Robe') {
             $mesureData += $this->extraireChamps($request, 'robe_', [
                 'epaule', 'manche', 'poitrine', 'taille', 'longueur', 'fesse',
-                'tour_manche', 'longueur_poitrine', 'longueur_taille', 'longueur_fesse',
+                'tour_manche', 'longueur_poitrine', 'longueur_sous_seins', 'longueur_taille', 'longueur_fesse',
             ]);
         } elseif ($typeVetement === 'Jupe') {
             $mesureData += $this->extraireChamps($request, 'jupe_', [
                 'epaule', 'manche', 'poitrine', 'taille', 'longueur', 'longueur_jupe',
-                'ceinture', 'fesse', 'tour_manche', 'longueur_poitrine', 'longueur_taille', 'longueur_fesse',
+                'ceinture', 'fesse', 'tour_manche', 'longueur_poitrine', 'longueur_sous_seins', 'longueur_taille', 'longueur_fesse',
             ]);
         } else {
             $mesureData += $this->extraireChamps($request, 'homme_', [

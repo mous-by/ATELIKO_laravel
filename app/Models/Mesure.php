@@ -21,7 +21,7 @@ class Mesure extends Model
         'photo_path', 'habit_photo_path', 'audio_description_path',
         // Communes
         'epaule', 'manche', 'poitrine', 'taille', 'longueur', 'fesse',
-        'tour_manche', 'longueur_poitrine', 'longueur_taille', 'longueur_fesse',
+        'tour_manche', 'longueur_poitrine', 'longueur_sous_seins', 'longueur_taille', 'longueur_fesse',
         // Jupe
         'longueur_jupe', 'ceinture',
         // Robe
@@ -38,7 +38,7 @@ class Mesure extends Model
 
     private const MESURE_FIELDS = [
         'epaule', 'manche', 'poitrine', 'taille', 'longueur', 'fesse',
-        'tour_manche', 'longueur_poitrine', 'longueur_taille', 'longueur_fesse',
+        'tour_manche', 'longueur_poitrine', 'longueur_sous_seins', 'longueur_taille', 'longueur_fesse',
         'longueur_jupe', 'ceinture',
         'longueur_poitrine_robe', 'longueur_taille_robe', 'longueur_fesse_robe',
         'longueur_pantalon', 'cuisse', 'corps',

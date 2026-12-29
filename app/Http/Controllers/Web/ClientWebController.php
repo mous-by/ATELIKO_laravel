@@ -227,6 +227,7 @@ class ClientWebController extends Controller
             'fesse' => $value('fesse'),
             'tour_manche' => $value('tour_manche'),
             'longueur_poitrine' => $value('longueur_poitrine'),
+            'longueur_sous_seins' => $value('longueur_sous_seins'),
             'longueur_taille' => $value('longueur_taille'),
             'longueur_fesse' => $value('longueur_fesse'),
             'longueur_jupe' => $value('longueur_jupe'),
@@ -346,7 +347,7 @@ class ClientWebController extends Controller
         $data = $request->only([
             'sexe', 'type_vetement', 'prix', 'description', 'modele_nom',
             'epaule', 'manche', 'poitrine', 'taille', 'longueur', 'fesse',
-            'tour_manche', 'longueur_poitrine', 'longueur_taille', 'longueur_fesse',
+            'tour_manche', 'longueur_poitrine', 'longueur_sous_seins', 'longueur_taille', 'longueur_fesse',
             'longueur_jupe', 'ceinture', 'longueur_pantalon', 'cuisse', 'corps',
         ]);
 

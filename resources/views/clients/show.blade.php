@@ -167,7 +167,7 @@
                                                 <div class="d-flex gap-1">
                                                     <button type="button" class="btn btn-sm btn-outline-primary btn-edit-mesure" title="Modifier"
                                                         data-url="{{ route('clients.mesures.update', [$client->id, $mesure->id]) }}"
-                                                        data-mesure="{{ json_encode($mesure->only(['type_vetement','sexe','prix','modele_nom','description','epaule','manche','poitrine','taille','longueur','fesse','tour_manche','longueur_pantalon','ceinture','cuisse','longueur_jupe','corps','longueur_poitrine','longueur_taille','longueur_fesse'])) }}">
+                                                        data-mesure="{{ json_encode($mesure->only(['type_vetement','sexe','prix','modele_nom','description','epaule','manche','poitrine','taille','longueur','fesse','tour_manche','longueur_pantalon','ceinture','cuisse','longueur_jupe','corps','longueur_poitrine','longueur_sous_seins','longueur_taille','longueur_fesse'])) }}">
                                                         <i class="bx bx-edit"></i>
                                                     </button>
                                                     <form action="{{ route('clients.mesures.destroy', [$client->id, $mesure->id]) }}" method="POST"
@@ -356,10 +356,10 @@
                             <input type="text" name="modele_nom" class="form-control">
                         </div>
                         <div class="col-12"><h6 class="text-primary border-bottom pb-1 mb-0">Mesures (cm)</h6></div>
-                        @foreach(['epaule'=>'Épaule','manche'=>'Manche','poitrine'=>'Poitrine','taille'=>'Taille','longueur'=>'Longueur','fesse'=>'Fesse','tour_manche'=>'Tour manche','longueur_jupe'=>'Lg Jupe','ceinture'=>'Ceinture','longueur_pantalon'=>'Lg Pantalon','cuisse'=>'Cuisse','corps'=>'Corps'] as $mField => $mLabel)
+                        @foreach(['epaule'=>'Épaule','manche'=>'Manche','poitrine'=>'Poitrine','taille'=>'Taille','longueur'=>'Longueur','fesse'=>'Fesse ou Hanche (F / H)','longueur_poitrine'=>'Poitrine ou seins (LP / LS)','longueur_sous_seins'=>'Sous les seins (LSS)','tour_manche'=>'Tour manche','longueur_jupe'=>'Lg Jupe','ceinture'=>'Ceinture','longueur_pantalon'=>'Lg Pantalon','cuisse'=>'Cuisse','corps'=>'Corps'] as $mField => $mLabel)
                         <div class="col-md-3 col-6">
                             <label class="form-label small">{{ $mLabel }}</label>
-                            <input type="number" name="{{ $mField }}" class="form-control form-control-sm" step="0.5" min="0">
+                            <input type="text" inputmode="decimal" maxlength="30" name="{{ $mField }}" class="form-control form-control-sm">
                         </div>
                         @endforeach
                         <div class="col-12">
@@ -414,13 +414,14 @@
                         <div class="col-12"><h6 class="text-primary border-bottom pb-1">Mesures</h6></div>
                         @foreach([
                             'epaule' => 'Épaule', 'manche' => 'Manche', 'poitrine' => 'Poitrine',
-                            'taille' => 'Taille', 'longueur' => 'Longueur', 'fesse' => 'Fesse',
+                            'taille' => 'Taille', 'longueur' => 'Longueur', 'fesse' => 'Fesse ou Hanche (F / H)',
+                            'longueur_poitrine' => 'Poitrine ou seins (LP / LS)', 'longueur_sous_seins' => 'Sous les seins (LSS)',
                             'tour_manche' => 'Tour manche', 'longueur_pantalon' => 'Lg Pantalon',
                             'ceinture' => 'Ceinture', 'cuisse' => 'Cuisse'
                         ] as $field => $label)
                         <div class="col-md-3 col-6">
                             <label class="form-label small">{{ $label }} (cm)</label>
-                            <input type="number" name="{{ $field }}" class="form-control form-control-sm" step="0.5" min="0">
+                            <input type="text" inputmode="decimal" maxlength="30" name="{{ $field }}" class="form-control form-control-sm">
                         </div>
                         @endforeach
 
@@ -484,7 +485,7 @@ document.querySelectorAll('.btn-edit-mesure').forEach(function(btn) {
         var fields = ['type_vetement','prix','modele_nom','description',
                       'epaule','manche','poitrine','taille','longueur','fesse',
                       'tour_manche','longueur_jupe','ceinture','longueur_pantalon',
-                      'cuisse','corps','longueur_poitrine','longueur_taille','longueur_fesse'];
+                      'cuisse','corps','longueur_poitrine','longueur_sous_seins','longueur_taille','longueur_fesse'];
         fields.forEach(function(f) {
             var el = form.querySelector('[name="' + f + '"]');
             if (el) el.value = mesure[f] !== null && mesure[f] !== undefined ? mesure[f] : '';

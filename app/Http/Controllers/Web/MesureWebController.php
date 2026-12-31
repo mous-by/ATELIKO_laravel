@@ -95,17 +95,17 @@ class MesureWebController extends Controller
         if ($typeVetement === 'Robe') {
             $mesureData += $this->extraireChamps($request, 'robe_', [
                 'epaule', 'manche', 'poitrine', 'taille', 'longueur', 'fesse',
-                'tour_manche', 'longueur_poitrine', 'longueur_sous_seins', 'longueur_taille', 'longueur_fesse',
+                'tour_manche', 'longueur_poitrine', 'longueur_sous_seins', 'longueur_taille', 'longueur_fesse', 'longueur_pagne',
             ]);
         } elseif ($typeVetement === 'Jupe') {
             $mesureData += $this->extraireChamps($request, 'jupe_', [
                 'epaule', 'manche', 'poitrine', 'taille', 'longueur', 'longueur_jupe',
-                'ceinture', 'fesse', 'tour_manche', 'longueur_poitrine', 'longueur_sous_seins', 'longueur_taille', 'longueur_fesse',
+                'ceinture', 'fesse', 'tour_manche', 'longueur_poitrine', 'longueur_sous_seins', 'longueur_taille', 'longueur_fesse', 'longueur_genou',
             ]);
         } else {
             $mesureData += $this->extraireChamps($request, 'homme_', [
                 'epaule', 'manche', 'longueur', 'longueur_pantalon',
-                'ceinture', 'cuisse', 'poitrine', 'corps', 'tour_manche',
+                'ceinture', 'cuisse', 'poitrine', 'corps', 'tour_manche', 'longueur_patte',
             ]);
         }
 

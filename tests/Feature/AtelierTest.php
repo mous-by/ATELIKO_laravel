@@ -417,4 +417,29 @@ class AtelierTest extends TestCase
 
         $this->actingAs($this->user($a, 'TAILLEUR'))->patchJson("/modeles/$vrac->id/classer", ['categorie' => 'HOMME'])->assertForbidden();
     }
+
+    public function test_mesures_pagne_genou_patte(): void
+    {
+        $a = $this->atelier();
+        $prop = $this->user($a, 'PROPRIETAIRE');
+        $this->actingAs($prop);
+        $cas = ['ROBE' => ['longueur_pagne', 'longueurPagne'], 'JUPE' => ['longueur_genou', 'longueurGenou'], 'HOMME' => ['longueur_patte', 'longueurPatte']];
+        $envoi = $this->commande([''], 0);
+        $envoi['mesures_json'] = json_encode(collect($cas)->map(fn ($c, $type) => ['typeVetement' => $type, 'prix' => '1000', 'selectedModelId' => '', strtolower($type) . '_' . $c[0] => '41,5 | 42'])->values());
+        $this->postJson('/clients', $envoi)->assertOk();
+
+        foreach ($cas as $type => [$colonne, $cleApi]) {
+            $m = Mesure::where('type_vetement', $type)->firstOrFail();
+            $this->assertSame('41.5 | 42', $m->$colonne);
+            $this->actingAs($prop)->putJson("/clients/$m->client_id/mesures/$m->id", [$colonne => '50'])->assertOk();
+            $this->actingAs($prop, 'sanctum')->getJson("/api/clients/$m->client_id/mesures")->assertOk()->assertSee("\"$cleApi\":\"50\"", false);
+
+            // Ancien formulaire de commande.
+            $this->actingAs($prop)->post('/mesures', ['nom' => 'Z', 'prenom' => $type, 'contact' => '7000' . random_int(1000, 9999), 'sexe' => $type === 'HOMME' ? 'Homme' : 'Femme', 'type_vetement' => ucfirst(strtolower($type)), strtolower($type) . '_' . $colonne => '60'])->assertSessionHasNoErrors();
+            $this->assertSame(1, Mesure::where($colonne, '60')->count());
+        }
+        foreach (['/clients', '/clients/nouveau', "/clients/$m->client_id", '/mesures/nouveau'] as $url) {
+            $this->get($url)->assertOk()->assertSee('LPG')->assertSee('LG')->assertSee('LPT');
+        }
+    }
 }

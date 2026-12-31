@@ -241,6 +241,7 @@
                 ['robe_taille','Taille'],['robe_longueur','Longueur'],['robe_fesse','Fesse ou Hanche (F / H)'],
                 ['robe_tour_manche','Tour manche'],['robe_longueur_poitrine','Long. poitrine ou seins (LP / LS)'],['robe_longueur_sous_seins','Long. sous les seins (LSS)'],
                 ['robe_longueur_taille','Long. taille'],['robe_longueur_fesse','Long. fesse'],
+                ['robe_longueur_pagne','Long. de pagne (LPG)'],
             ] as [$field,$label])
             <div class="col-6 col-md-4 col-lg-3">
                 <label class="form-label small fw-medium">{{ $label }}</label>
@@ -271,6 +272,7 @@
                 ['jupe_ceinture','Ceinture'],['jupe_fesse','Fesse ou Hanche (F / H)'],['jupe_tour_manche','Tour manche'],
                 ['jupe_longueur_poitrine','Long. poitrine ou seins (LP / LS)'],['jupe_longueur_sous_seins','Long. sous les seins (LSS)'],['jupe_longueur_taille','Long. taille'],
                 ['jupe_longueur_fesse','Long. fesse'],
+                ['jupe_longueur_genou','Long. de genou (LG)'],
             ] as [$field,$label])
             <div class="col-6 col-md-4 col-lg-3">
                 <label class="form-label small fw-medium">{{ $label }}</label>
@@ -300,6 +302,7 @@
                 ['homme_longueur_pantalon','Long. pantalon'],['homme_ceinture','Ceinture'],
                 ['homme_cuisse','Cuisse'],['homme_poitrine','Poitrine'],['homme_corps','Corps'],
                 ['homme_tour_manche','Tour manche'],
+                ['homme_longueur_patte','Long. de patte (LPT)'],
             ] as [$field,$label])
             <div class="col-6 col-md-4 col-lg-3">
                 <label class="form-label small fw-medium">{{ $label }}</label>

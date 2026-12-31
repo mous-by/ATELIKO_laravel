@@ -235,6 +235,9 @@ class ClientWebController extends Controller
             'longueur_pantalon' => $value('longueur_pantalon'),
             'cuisse' => $value('cuisse'),
             'corps' => $value('corps'),
+            'longueur_pagne' => $value('longueur_pagne'),
+            'longueur_genou' => $value('longueur_genou'),
+            'longueur_patte' => $value('longueur_patte'),
         ];
     }
 
@@ -349,6 +352,7 @@ class ClientWebController extends Controller
             'epaule', 'manche', 'poitrine', 'taille', 'longueur', 'fesse',
             'tour_manche', 'longueur_poitrine', 'longueur_sous_seins', 'longueur_taille', 'longueur_fesse',
             'longueur_jupe', 'ceinture', 'longueur_pantalon', 'cuisse', 'corps',
+            'longueur_pagne', 'longueur_genou', 'longueur_patte',
         ]);
 
         if ($request->hasFile('photo')) {

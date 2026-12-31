@@ -28,6 +28,7 @@ class Mesure extends Model
         'longueur_poitrine_robe', 'longueur_taille_robe', 'longueur_fesse_robe',
         // Homme
         'longueur_pantalon', 'cuisse', 'corps',
+        'longueur_pagne', 'longueur_genou', 'longueur_patte',
     ];
 
     protected $casts = [
@@ -42,6 +43,7 @@ class Mesure extends Model
         'longueur_jupe', 'ceinture',
         'longueur_poitrine_robe', 'longueur_taille_robe', 'longueur_fesse_robe',
         'longueur_pantalon', 'cuisse', 'corps',
+        'longueur_pagne', 'longueur_genou', 'longueur_patte',
     ];
 
     public function setAttribute($key, $value): mixed

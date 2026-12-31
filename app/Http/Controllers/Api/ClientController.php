@@ -394,6 +394,9 @@ class ClientController extends Controller
             'longueurPantalon' => $m->longueur_pantalon,
             'cuisse' => $m->cuisse,
             'corps' => $m->corps,
+            'longueurPagne' => $m->longueur_pagne,
+            'longueurGenou' => $m->longueur_genou,
+            'longueurPatte' => $m->longueur_patte,
         ];
     }
 
@@ -433,6 +436,9 @@ class ClientController extends Controller
             'longueur_pantalon' => $value('longueur_pantalon'),
             'cuisse' => $value('cuisse'),
             'corps' => $value('corps'),
+            'longueur_pagne' => $value('longueur_pagne'),
+            'longueur_genou' => $value('longueur_genou'),
+            'longueur_patte' => $value('longueur_patte'),
         ];
     }
 
